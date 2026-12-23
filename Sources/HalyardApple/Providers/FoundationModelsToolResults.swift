@@ -143,10 +143,21 @@
         /// kept session's tools answer to the request continuing it (H2).
         var binding: FoundationModelsToolBinding?
 
-        var name: String { self.base.name }
-        var description: String { self.descriptionOverride ?? self.base.description }
-        var parameters: GenerationSchema { self.base.parameters }
-        var includesSchemaInInstructions: Bool { self.base.includesSchemaInInstructions }
+        var name: String {
+            self.base.name
+        }
+
+        var description: String {
+            self.descriptionOverride ?? self.base.description
+        }
+
+        var parameters: GenerationSchema {
+            self.base.parameters
+        }
+
+        var includesSchemaInInstructions: Bool {
+            self.base.includesSchemaInInstructions
+        }
 
         /// The output as the text the model would have read.
         static func text(of output: Base.Output) -> String {

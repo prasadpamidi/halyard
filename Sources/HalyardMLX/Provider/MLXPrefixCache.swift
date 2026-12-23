@@ -78,6 +78,23 @@
             self.lock.withLock { (self.reusedTotal, self.prefilledTotal) }
         }
 
+        /// Copies each simple layer cache down to the tokens it holds.
+        /// A trim only moves the offset and leaves the reply's slots in a
+        /// buffer that the next request then writes into. The first Mac
+        /// run decoded about 30% slower on such a reused cache than on a
+        /// fresh one; a compact buffer makes the next write start a new
+        /// one, as a fresh cache's first growth does.
+        static func compact(_ cache: [KVCache]) {
+            for layer in cache {
+                guard let simple = layer as? KVCacheSimple, simple.offset > 0 else {
+                    continue
+                }
+                let held = simple.state
+                simple.state = held
+                eval(held)
+            }
+        }
+
         /// Takes the cache for `input`, cut to the prefix it shares with
         /// the prompt, and returns the input to prefill: the suffix only.
         /// Returns nil when the cache can't be used. The caller then
@@ -147,23 +164,6 @@
                 self.busy = false
             }
             return true
-        }
-
-        /// Copies each simple layer cache down to the tokens it holds.
-        /// A trim only moves the offset and leaves the reply's slots in a
-        /// buffer that the next request then writes into. The first Mac
-        /// run decoded about 30% slower on such a reused cache than on a
-        /// fresh one; a compact buffer makes the next write start a new
-        /// one, as a fresh cache's first growth does.
-        static func compact(_ cache: [KVCache]) {
-            for layer in cache {
-                guard let simple = layer as? KVCacheSimple, simple.offset > 0 else {
-                    continue
-                }
-                let held = simple.state
-                simple.state = held
-                eval(held)
-            }
         }
 
         /// Drops the cache after an error or a cancelled reply. Where

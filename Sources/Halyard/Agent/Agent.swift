@@ -83,6 +83,18 @@ public struct Agent: Sendable {
 
     private static let logger = Logger(label: "com.halyard.agent")
 
+    private static func validateConfig(_ config: AgentConfig) throws {
+        if !config.tools.isEmpty, !config.provider.capabilities.supportsToolUse {
+            throw AgentError.configurationInvalid(
+                "Provider \(config.provider.capabilities.modelIdentifier) does not support "
+                    + "tool use, but \(config.tools.count) tool(s) were configured"
+            )
+        }
+        if config.maxSteps <= 0 {
+            throw AgentError.configurationInvalid("maxSteps must be > 0")
+        }
+    }
+
     /// The turn's budget: the configured limits, as the device's
     /// conditions allow when the agent reads them (D2), read once a
     /// turn.
@@ -94,18 +106,6 @@ public struct Agent: Sendable {
             maxSteps: self.config.maxSteps,
             conditions: conditions
         )
-    }
-
-    private static func validateConfig(_ config: AgentConfig) throws {
-        if !config.tools.isEmpty, !config.provider.capabilities.supportsToolUse {
-            throw AgentError.configurationInvalid(
-                "Provider \(config.provider.capabilities.modelIdentifier) does not support "
-                    + "tool use, but \(config.tools.count) tool(s) were configured"
-            )
-        }
-        if config.maxSteps <= 0 {
-            throw AgentError.configurationInvalid("maxSteps must be > 0")
-        }
     }
 
     /// Wraps `runLoop` in the agent's error envelope: surface a typed

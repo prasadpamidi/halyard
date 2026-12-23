@@ -61,19 +61,10 @@ jobs:
   # ------------------------------------------------------------------
   macos:
     name: macOS — Full Build & Test
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Select latest Xcode
-        run: |
-          # The macos-15 default (Xcode 16.4) rejects a global in
-          # mlx-swift-lm's MLXVLM target under strict concurrency, so
-          # use the newest Xcode 26 on the image.
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          echo "Selected: $xcode"
 
       - name: Show Swift version
         run: swift --version
@@ -99,42 +90,33 @@ jobs:
         run: bundle exec fastlane cli_demo
 
   # ------------------------------------------------------------------
-  # Quality — SwiftFormat + SwiftLint checks via Fastlane's
-  # `ci_quality` lane. Same command developers run pre-commit, so
-  # the bar is consistent across local + CI.
+  # Quality — the same SwiftFormat + SwiftLint checks as Fastlane's
+  # `ci_quality` lane, run from pinned Linux images so they don't wait
+  # for a macOS runner. Keep the paths in sync with QUALITY_PATHS in
+  # `fastlane/Fastfile`.
   # ------------------------------------------------------------------
   quality:
     name: Quality — SwiftFormat & SwiftLint
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    env:
+      QUALITY_PATHS: Sources Tests Apps/HalyardCLI
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install tooling
+      - name: SwiftFormat
+        # One file per process: on Linux, linting many files in one process trips SwiftFormat's rule timeout.
         run: |
-          # Pin swiftformat to a specific version so the CI's lint
-          # rules don't drift relative to the version developers
-          # install locally. 0.61.1 ships fixes for the `indent` +
-          # `trailingSpace` over-eager behaviour on empty lines
-          # inside multi-line string literals that 0.61.0 still
-          # flags.
-          brew install swiftlint
-          brew uninstall --ignore-dependencies swiftformat 2>/dev/null || true
-          curl -fsSL https://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat.zip -o /tmp/swiftformat.zip
-          unzip -q /tmp/swiftformat.zip -d /tmp/swiftformat
-          sudo install /tmp/swiftformat/swiftformat /opt/homebrew/bin/swiftformat
-          which swiftformat
-          swiftformat --version
+          find $QUALITY_PATHS -name '*.swift' -print0 | xargs -0 -n 1 -P "$(nproc)" \
+            docker run --rm --network none -v "$PWD:/work:ro" -w /work \
+            ghcr.io/nicklockwood/swiftformat:0.63.0@sha256:cb50a33496b4f5123b99241437f24f154a68085398cfda1412ed3b6bab9c02ec \
+            --config .swiftformat --lint --cache ignore
 
-      - name: Show tool versions
+      - name: SwiftLint
+        if: ${{ !cancelled() }}
+        # Advisory, like the non-strict `ci_quality` lane.
+        continue-on-error: true
         run: |
-          swiftformat --version
-          swiftlint version
-
-      - name: Set up Ruby + bundler (for Fastlane)
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      - name: Run quality checks via Fastlane
-        run: bundle exec fastlane ci_quality
+          docker run --rm --network none -v "$PWD:/work:ro" -w /work \
+            ghcr.io/realm/swiftlint:0.65.1@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057 \
+            lint --config .swiftlint.yml --no-cache $QUALITY_PATHS
