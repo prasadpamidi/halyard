@@ -47,7 +47,7 @@ struct FollowUpCheckTests {
         #expect(await Self.offered(after: "How are you doing").isEmpty)
         #expect(await Self.offered(after: "Tell me more about the second one").count == 5)
         // Off: what the phone did.
-        #expect(await Self.offered(after: "How are you doing", dropsToolsOnNewTopic: false).count == 5)
+        #expect(await Self.offered(after: "How are you doing", leavesTask: false).count == 5)
     }
 
     @Test("A connected server nobody used is not offered to unrelated messages", arguments: [
@@ -78,35 +78,35 @@ struct FollowUpCheckTests {
         #expect(await Self.request(late).count == late.count)
     }
 
-    @Test("Without tool steps, what was said stays and no result is left without its call")
-    func toolStepsAside() async {
-        // As FoundationModels turns are saved: text and calls together,
-        // the results after.
-        let messages: [Message] = [
-            .user("What all can we do with Niora?"),
-            .assistant("Quite a lot.", toolCalls: [ToolCall(id: "1", name: "niora__niora_explore", arguments: .object([:]))]),
-            .tool(callId: "1", text: ConversationFixtures.gatewayCapabilities),
-            .user("Tell me a fun fact"),
-        ]
-        let request = await Self.request(messages, history: .withoutToolSteps)
-        #expect(request.map(\.textContent) == ["What all can we do with Niora?", "Quite a lot.", "Tell me a fun fact"])
-        #expect(request.flatMap(\.toolCalls).isEmpty)
+    @Test("A follow-up's request is the same with the rule on or off", arguments: [
+        "Did I hit my water goal today?", "Show me my fasting stats",
+    ])
+    func followUpUntouched(text: String) async {
+        let messages = Self.used + [.user(text)]
+        let on = await Self.assemble(messages)
+        let off = await Self.assemble(messages, leavesTask: false)
+        #expect(on.messages.map(\.textContent) == off.messages.map(\.textContent))
+        #expect(on.tools.map(\.name) == off.tools.map(\.name))
+        #expect(on.tools.count == 5)
     }
 
     // MARK: Private
 
-    private static func request(_ messages: [Message], history: NewTopicHistory = .withoutToolTurns) async -> [Message] {
-        let assembled = await DefaultContextAssembler(
+    private static func request(_ messages: [Message]) async -> [Message] {
+        await self.assemble(messages).messages.filter { $0.role != .system }
+    }
+
+    private static func assemble(_ messages: [Message], leavesTask: Bool = true) async -> AssembledContext {
+        await DefaultContextAssembler(
             unrankedFillLimit: 0,
             ranksToolsThatFit: true,
-            newTopicHistory: history
+            leavesTaskOnNewTopic: leavesTask
         ).assemble(
-            systemPrompt: nil,
+            systemPrompt: "You are Avyra.",
             tools: ConversationFixtures.gatewayServer.map { AnyTool(definition: $0.definition, invoke: { _, _ in .null }) },
             state: AgentState(messages: messages),
             budget: ContextBudget(total: 8192, reservedForOutput: 1024, maxTools: 10)
         )
-        return assembled.messages.filter { $0.role != .system }
     }
 
     private static let used: [Message] = [
@@ -118,21 +118,11 @@ struct FollowUpCheckTests {
 
     private static let task = used.filter { $0.role != .tool }
 
-    private static func offered(after text: String, dropsToolsOnNewTopic: Bool = true) async -> [String] {
-        await self.offered(messages: self.used + [.user(text)], dropsToolsOnNewTopic: dropsToolsOnNewTopic)
+    private static func offered(after text: String, leavesTask: Bool = true) async -> [String] {
+        await self.offered(messages: self.used + [.user(text)], leavesTask: leavesTask)
     }
 
-    private static func offered(messages: [Message], dropsToolsOnNewTopic: Bool = true) async -> [String] {
-        let assembled = await DefaultContextAssembler(
-            unrankedFillLimit: 0,
-            ranksToolsThatFit: true,
-            dropsToolsOnNewTopic: dropsToolsOnNewTopic
-        ).assemble(
-            systemPrompt: "You are Avyra.",
-            tools: ConversationFixtures.gatewayServer.map { AnyTool(definition: $0.definition, invoke: { _, _ in .null }) },
-            state: AgentState(messages: messages),
-            budget: ContextBudget(total: 8192, reservedForOutput: 1024, maxTools: 10)
-        )
-        return assembled.tools.map(\.name)
+    private static func offered(messages: [Message], leavesTask: Bool = true) async -> [String] {
+        await self.assemble(messages, leavesTask: leavesTask).tools.map(\.name)
     }
 }

@@ -3,7 +3,7 @@
 
 # Judges a device eval run against its pass gates.
 #
-# The device suites (S17, F4, E1 in Tests/HalyardAppleTests) append one
+# The device suites (S17, F4, E1, T6 in Tests/HalyardAppleTests) append one
 # JSON line per judged case to the records file. This script reads them,
 # checks every gate in evals/device-gates.json, lists cases whose verdict
 # flips between rounds, compares each arm with the stored baseline, and

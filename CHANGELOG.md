@@ -22,7 +22,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
-- A chat no longer stays on an MCP server after one question about it (T6). Tools called in the last three turns stay offered so "And tomorrow?" keeps its tool, but any message that matched no tool counted as such a follow-up: after a question about Niora, "How are you doing" was offered Niora's five tools and nothing else, and the on-device model called three of them. `DefaultContextAssembler` now leaves the task's tools behind when the message reads as complete on its own. `dropsToolsOnNewTopic: false` restores the old behaviour. The check knows English; a message in another language keeps the tools, as before.
+- A chat no longer stays on an MCP server after one question about it (T6). Tools called in the last three turns stay offered so "And tomorrow?" keeps its tool, but any message that matched no tool counted as such a follow-up: after a question about Niora, "How are you doing" was offered Niora's five tools and nothing else, and the on-device model called three of them. `DefaultContextAssembler` now leaves the task behind when the message reads as complete on its own: its tools are not offered and the turns that called tools are left out of that request (saved history is unchanged, and a later follow-up gets them back). On Apple's model, wrong answers to unrelated messages went from 11 of 15 to 0 of 15. `leavesTaskOnNewTopic: false` restores the old behaviour. The check knows English; a message in another language keeps the tools, as before.
 - `LexicalToolSelector.defaultStopWords` includes "write". "Write a haiku about autumn" matched a connected server's "Run one Niora write" even in a chat that never used it.
 
 ## [0.14.3] - 2026-12-16

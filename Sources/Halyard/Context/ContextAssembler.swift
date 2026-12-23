@@ -78,13 +78,12 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///   - workingSetTurns: How many turns a tool the model called stays
     ///     offered while ranking runs (T1). `0` ranks on the latest
     ///     message alone, as before.
-    ///   - dropsToolsOnNewTopic: Let a message that reads as complete on
-    ///     its own ("How are you doing", "Tell me a joke") leave the
-    ///     working set behind (T6). On by default; off keeps the working
-    ///     set whatever the message says.
-    ///   - newTopicHistory: What such a message sees of the earlier turns
-    ///     that called tools. The saved history is never changed, so a
-    ///     later follow-up gets them back.
+    ///   - leavesTaskOnNewTopic: Let a message that reads as complete on
+    ///     its own ("How are you doing", "Tell me a joke") leave the last
+    ///     task behind (T6): its tools are not offered, and the turns
+    ///     that called tools are left out of the request. The saved
+    ///     history is never changed, so a later follow-up gets them
+    ///     back. On by default.
     ///   - onAllocation: Called with the breakdown after each assembly.
     ///
     ///     Without this the accounting is computed and discarded, which
@@ -110,8 +109,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         unrankedFillLimit: Int? = nil,
         ranksToolsThatFit: Bool = false,
         workingSetTurns: Int = 3,
-        dropsToolsOnNewTopic: Bool = true,
-        newTopicHistory: NewTopicHistory = .withoutToolTurns,
+        leavesTaskOnNewTopic: Bool = true,
         memoryMessagePrefix: String? = nil,
         onAllocation: (@Sendable (ContextAllocation) -> Void)? = nil,
         onAssembled: (@Sendable (AssembledContext) -> Void)? = nil
@@ -122,8 +120,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         self.unrankedFillLimit = unrankedFillLimit
         self.ranksToolsThatFit = ranksToolsThatFit
         self.workingSetTurns = max(0, workingSetTurns)
-        self.dropsToolsOnNewTopic = dropsToolsOnNewTopic
-        self.newTopicHistory = newTopicHistory
+        self.leavesTaskOnNewTopic = leavesTaskOnNewTopic
         self.memoryMessagePrefix = memoryMessagePrefix
         self.onAllocation = onAllocation
         self.onAssembled = onAssembled
@@ -262,26 +259,6 @@ public struct DefaultContextAssembler: ContextAssembler {
         return names
     }
 
-    /// What the user and the assistant said in the turns that called the
-    /// working set: the last `turns` before this one, less those that
-    /// called nothing. Without that, two jokes in a row would share a
-    /// word and bring the tools back.
-    static func taskMessages(in messages: [Message], turns: Int) -> [Message] {
-        guard let latest = messages.lastIndex(where: { $0.role == .user }) else {
-            return []
-        }
-        let earlier = messages[..<latest]
-        let starts = Array(earlier.indices.filter { earlier[$0].role == .user }.suffix(turns))
-        return starts.enumerated().flatMap { position, start -> [Message] in
-            let end = position + 1 < starts.count ? starts[position + 1] : latest
-            let turn = earlier[start..<end]
-            guard turn.contains(where: { !$0.toolCalls.isEmpty }) else {
-                return []
-            }
-            return turn.filter { $0.role == .user || $0.role == .assistant }
-        }
-    }
-
     /// Water-filling: every cost gets an equal part of `limit`; what a
     /// smaller cost leaves is shared among the rest. No share drops
     /// below `floor`.
@@ -350,8 +327,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     /// How many turns back a called tool stays in the working set (see
     /// `rankWithWorkingSet`). `0` ranks on the latest message alone.
     private let workingSetTurns: Int
-    private let dropsToolsOnNewTopic: Bool
-    private let newTopicHistory: NewTopicHistory
+    private let leavesTaskOnNewTopic: Bool
 
     /// Identifies the recalled-memory block so its cost is reported as
     /// memory rather than history.
@@ -565,7 +541,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         // starts a new one: it gets the plain ranking, and the working
         // set only what room is left.
         let task = Set(working).union(family)
-        if self.dropsToolsOnNewTopic, !current.contains(where: task.contains),
+        if self.leavesTaskOnNewTopic, !current.contains(where: task.contains),
            !FollowUpCheck.couldFollowUp(query, task: Self.taskMessages(in: messages, turns: self.workingSetTurns)) {
             return current.compactMap { byName[$0] }
         }
@@ -803,33 +779,43 @@ public struct DefaultContextAssembler: ContextAssembler {
     }
 }
 
-// MARK: - NewTopicHistory
-
-/// What a message about something new sees of the earlier turns that
-/// called tools (T6).
-public enum NewTopicHistory: Sendable {
-    /// All of them.
-    case everything
-    /// What was said, without the calls and their results.
-    case withoutToolSteps
-    /// None of them: the question, the calls and the answer all go.
-    case withoutToolTurns
-}
+// MARK: - New topics
 
 extension DefaultContextAssembler {
+    /// What the user and the assistant said in the turns that called the
+    /// working set: the last `turns` before this one, less those that
+    /// called nothing. Without that, two jokes in a row would share a
+    /// word and bring the tools back.
+    static func taskMessages(in messages: [Message], turns: Int) -> [Message] {
+        guard let latest = messages.lastIndex(where: { $0.role == .user }) else {
+            return []
+        }
+        let earlier = messages[..<latest]
+        let starts = Array(earlier.indices.filter { earlier[$0].role == .user }.suffix(turns))
+        return starts.enumerated().flatMap { position, start -> [Message] in
+            let end = position + 1 < starts.count ? starts[position + 1] : latest
+            let turn = earlier[start..<end]
+            guard turn.contains(where: { !$0.toolCalls.isEmpty }) else {
+                return []
+            }
+            return turn.filter { $0.role == .user || $0.role == .assistant }
+        }
+    }
+
     /// The messages a new topic is answered from.
     ///
     /// Not offering a server's tools wasn't enough on device: with the
     /// exchange about the server still in view, the model said "Niora
     /// doesn't provide fun facts" and wouldn't name Japan's capital, 8
-    /// times in 15, and never in chats without the exchange.
+    /// times in 15, and never in chats without the exchange. Leaving out
+    /// only the calls and results still failed 4 in 15; leaving out the
+    /// whole turns, 0 in 15.
     ///
     /// Nothing is set aside when the message could be about any of
     /// those turns, or when one of their tools is still on offer.
     /// Pinned tools don't count: they are part of every turn.
     func settingToolTurnsAside(in messages: [Message], selected: [AnyTool]) -> [Message] {
-        guard self.dropsToolsOnNewTopic, self.newTopicHistory != .everything,
-              let latest = messages.lastIndex(where: { $0.role == .user }) else {
+        guard self.leavesTaskOnNewTopic, let latest = messages.lastIndex(where: { $0.role == .user }) else {
             return messages
         }
         let toolTurns = ConversationTurns.turns(in: messages).filter { turn in
@@ -844,18 +830,7 @@ extension DefaultContextAssembler {
               !FollowUpCheck.couldFollowUp(messages[latest].textContent, task: said) else {
             return messages
         }
-        return messages.enumerated().compactMap { index, message in
-            guard indices.contains(index) else {
-                return message
-            }
-            guard self.newTopicHistory == .withoutToolSteps, message.role != .tool else {
-                return nil
-            }
-            guard !message.toolCalls.isEmpty else {
-                return message
-            }
-            return message.textContent.isEmpty ? nil : .assistant(message.textContent)
-        }
+        return messages.enumerated().filter { !indices.contains($0.offset) }.map(\.element)
     }
 }
 

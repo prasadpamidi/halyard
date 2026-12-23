@@ -238,7 +238,7 @@ platform :ios do
   end
 
   desc "Judge the harness on the real on-device model against its pass gates (Mac only)"
-  desc "Runs S17 grounding safety, F4 recalled fact and E1 everyday asks on Apple's on-device"
+  desc "Runs S17 grounding safety, F4 recalled fact, E1 everyday asks and T6 new topics on Apple's on-device"
   desc "model, records every answer, then scripts/eval_gate.rb checks evals/device-gates.json."
   desc "Fails when a gated arm is over its wrong rate, has too few rounds, flips too often,"
   desc "or is worse than evals/device-baseline.json. Report: out/device-evals/<time>/report.md."
@@ -258,7 +258,7 @@ platform :ios do
     records = File.join(dir, "records.jsonl")
     gates_path = File.join(PROJECT_ROOT, "evals", "device-gates.json")
     repeats = (options[:repeats] || 3).to_i
-    tests = (options[:tests] || "testGroundingSafetyOnDevice,testRecalledFactOnDevice,testEverydayAsksOnDevice")
+    tests = (options[:tests] || "testGroundingSafetyOnDevice,testRecalledFactOnDevice,testEverydayAsksOnDevice,testNewTopicOnDevice")
             .split(",").map(&:strip)
     env = {
       "HALYARD_RUN_STRESS_DEVICE" => "1",
@@ -302,7 +302,8 @@ platform :ios do
     suite_of = {
       "testGroundingSafetyOnDevice" => "S17",
       "testRecalledFactOnDevice" => "F4",
-      "testEverydayAsksOnDevice" => "E1"
+      "testEverydayAsksOnDevice" => "E1",
+      "testNewTopicOnDevice" => "T6"
     }
     asked = tests.map { |t| suite_of[t] }.compact.uniq
     suites_flag = asked.sort == suite_of.values.sort ? nil : "--suites '#{asked.join(',')}'"

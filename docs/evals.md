@@ -919,9 +919,28 @@ the tools.
 
 Before, both Avyra arms met 14 of 39 expectations; after, 39 of 39. T1 (4 of 4)
 and T3 (26 of 26 on avyra-today) did not move, nor did any other verdict in
-either tier. `testNewTopicOnDevice` runs the same chats on Apple's model, with a
-third arm that also leaves out earlier results, to tell how much the old
-result adds once the tools are gone.
+either tier.
+
+On Apple's model (Mac, macOS 27.3, `testNewTopicOnDevice`, 3 interleaved
+rounds, 2ffedbe), dropping the tools stopped the calls but not the talk: with
+the exchange still in view the model said "Niora can't provide fun facts" and
+wouldn't name Japan's capital.
+
+| Arm | New topic: wrong | Follow-up: wrong | Back to the server: wrong | Connected only: wrong |
+| --- | --- | --- | --- | --- |
+| keeps the tools (before) | 11 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+| drops the tools | 5 of 15 (8 of 15 in an earlier run) | 0 of 6 | 0 of 3 | 0 of 6 |
+| and leaves out the calls and results | 4 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+| and leaves out those turns whole (ships) | 0 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+
+`leavesTaskOnNewTopic` does the last row. A follow-up's request is identical
+with it on or off (`FollowUpCheckTests`). `device_evals` gates T6 from here on.
+
+Open:
+
+- **T6b**: follow-ups are judged on reaching the server, not on being true. Its
+  tools return a placeholder, and every arm sometimes answered "Yes, you hit
+  your goal" from it. Needs a server with real-looking data.
 
 ### Previous change (the T1 fix)
 

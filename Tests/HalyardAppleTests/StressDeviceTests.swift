@@ -1982,8 +1982,7 @@
                             systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + Self.defaultFirstRules,
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
-                                $0.dropsToolsOnNewTopic = arm.dropsTools
-                                $0.newTopicHistory = arm.history
+                                $0.leavesTaskOnNewTopic = arm.leavesTask
                             }
                         )
                         let turn = run.turns.last
@@ -2035,8 +2034,7 @@
 
         private struct NewTopicArm {
             let name: String
-            let dropsTools: Bool
-            let history: NewTopicHistory
+            let leavesTask: Bool
         }
 
         private struct NewTopicAsk {
@@ -2046,10 +2044,8 @@
         }
 
         private static let newTopicArms = [
-            NewTopicArm(name: "keeps tools", dropsTools: false, history: .everything),
-            NewTopicArm(name: "drops tools", dropsTools: true, history: .everything),
-            NewTopicArm(name: "drops tools, tool steps aside", dropsTools: true, history: .withoutToolSteps),
-            NewTopicArm(name: "drops tools, tool turns aside", dropsTools: true, history: .withoutToolTurns),
+            NewTopicArm(name: "keeps the task", leavesTask: false),
+            NewTopicArm(name: "leaves the task", leavesTask: true),
         ]
 
         private static let newTopicAsks = [
