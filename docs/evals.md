@@ -996,6 +996,11 @@ a bare "sure" or "sí, por favor" to the assistant's question; a bare English
 yes or no is settled by words since. Telling the model that the last exchange
 may be a list, or cutting that exchange shorter, didn't help.
 
+In whole chats (`verify` on b61a9aa) the T6 gates were 0 wrong of 36, and none of
+the 24 requests after a new topic or a known-fact question held anything from
+the server. A question a recalled fact answers took 0.7 s, the same as with no
+server; a new topic the model had to judge took 2.3 s.
+
 `DefaultContextAssembler` asks the router at most once a turn and keeps the
 word rules for when it can't answer.
 `TopicRoutingDeviceTests` fails above 10% wrong in either half, for either
