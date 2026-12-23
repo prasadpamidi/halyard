@@ -247,6 +247,7 @@ platform :ios do
   desc "  gated_only:true      run only the arms the gates check (about a third of the time)"
   desc "  tests:'testEverydayAsksOnDevice'  run some suites (comma separated)"
   desc "  update_baseline:true store this run as the new baseline (commit it in its own PR)"
+  desc "  arms:'a;b' asks:'c;d' conditions:'clean'  compare wordings on part of E1 (separated by ;)"
   desc "  holdout:true         also run the held-out asks (verify does)"
   desc "  history:true         copy the report to docs/evals/history/<date>-<commit>.md"
   lane :device_evals do |options|
@@ -268,6 +269,9 @@ platform :ios do
       "HALYARD_EVERYDAY_REPEATS" => repeats.to_s
     }
     env["HALYARD_EVAL_HOLDOUT"] = "1" if options[:holdout]
+    env["HALYARD_EVAL_ARMS"] = options[:arms] if options[:arms]
+    env["HALYARD_EVERYDAY_ASKS"] = options[:asks] if options[:asks]
+    env["HALYARD_EVERYDAY_CONDITIONS"] = options[:conditions] if options[:conditions]
     if options[:gated_only]
       arms = JSON.parse(File.read(gates_path))["gates"].map { |g| g["arm"] }.uniq
       env["HALYARD_EVAL_ARMS"] = arms.join(";")
