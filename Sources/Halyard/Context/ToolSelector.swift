@@ -117,6 +117,12 @@ public struct LexicalToolSelector: ToolSelector {
         "in", "to", "of", "on", "at", "by", "as", "or", "an", "if", "so",
         "is", "are", "was", "were", "be", "been", "it", "its", "do", "does", "did",
         "my", "me", "we", "our", "us", "they", "them", "their", "there",
+        // The verb people open any drafting request with. "Write a haiku
+        // about autumn" was offered a health server's tools because one
+        // description says "Run one Niora write" (T6), though nobody
+        // had used the server. What is written names the tool ("write
+        // this to a file").
+        "write",
         "from", "into", "than", "then", "just", "also", "all", "one", "which",
     ]
 

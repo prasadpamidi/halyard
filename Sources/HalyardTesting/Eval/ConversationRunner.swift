@@ -473,6 +473,7 @@ public enum ConversationRunner {
 
     private static func count(_ expect: TurnExpectation) -> Int {
         expect.factsProposed.count + expect.recalled.count + expect.notRecalled.count + expect.toolsOffered.count
+            + expect.toolsNotOffered.count
     }
 
     private static func check(
@@ -497,6 +498,9 @@ public enum ConversationRunner {
         let offered = steps.first?.toolNames ?? []
         for tool in expect.toolsOffered where !offered.contains(tool) {
             failures.append("tool not offered: \(tool)")
+        }
+        for tool in expect.toolsNotOffered where offered.contains(tool) {
+            failures.append("offered but should not be: \(tool)")
         }
         return failures
     }

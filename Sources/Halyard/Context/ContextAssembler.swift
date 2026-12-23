@@ -78,6 +78,10 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///   - workingSetTurns: How many turns a tool the model called stays
     ///     offered while ranking runs (T1). `0` ranks on the latest
     ///     message alone, as before.
+    ///   - dropsToolsOnNewTopic: Let a message that reads as complete on
+    ///     its own ("How are you doing", "Tell me a joke") leave the
+    ///     working set behind (T6). On by default; off keeps the working
+    ///     set whatever the message says.
     ///   - onAllocation: Called with the breakdown after each assembly.
     ///
     ///     Without this the accounting is computed and discarded, which
@@ -103,6 +107,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         unrankedFillLimit: Int? = nil,
         ranksToolsThatFit: Bool = false,
         workingSetTurns: Int = 3,
+        dropsToolsOnNewTopic: Bool = true,
         memoryMessagePrefix: String? = nil,
         onAllocation: (@Sendable (ContextAllocation) -> Void)? = nil,
         onAssembled: (@Sendable (AssembledContext) -> Void)? = nil
@@ -113,6 +118,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         self.unrankedFillLimit = unrankedFillLimit
         self.ranksToolsThatFit = ranksToolsThatFit
         self.workingSetTurns = max(0, workingSetTurns)
+        self.dropsToolsOnNewTopic = dropsToolsOnNewTopic
         self.memoryMessagePrefix = memoryMessagePrefix
         self.onAllocation = onAllocation
         self.onAssembled = onAssembled
@@ -250,6 +256,26 @@ public struct DefaultContextAssembler: ContextAssembler {
         return names
     }
 
+    /// What the user and the assistant said in the turns that called the
+    /// working set: the last `turns` before this one, less those that
+    /// called nothing. Without that, two jokes in a row would share a
+    /// word and bring the tools back.
+    static func taskMessages(in messages: [Message], turns: Int) -> [Message] {
+        guard let latest = messages.lastIndex(where: { $0.role == .user }) else {
+            return []
+        }
+        let earlier = messages[..<latest]
+        let starts = Array(earlier.indices.filter { earlier[$0].role == .user }.suffix(turns))
+        return starts.enumerated().flatMap { position, start -> [Message] in
+            let end = position + 1 < starts.count ? starts[position + 1] : latest
+            let turn = earlier[start..<end]
+            guard turn.contains(where: { !$0.toolCalls.isEmpty }) else {
+                return []
+            }
+            return turn.filter { $0.role == .user || $0.role == .assistant }
+        }
+    }
+
     /// Water-filling: every cost gets an equal part of `limit`; what a
     /// smaller cost leaves is shared among the rest. No share drops
     /// below `floor`.
@@ -318,6 +344,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     /// How many turns back a called tool stays in the working set (see
     /// `rankWithWorkingSet`). `0` ranks on the latest message alone.
     private let workingSetTurns: Int
+    private let dropsToolsOnNewTopic: Bool
 
     /// Identifies the recalled-memory block so its cost is reported as
     /// memory rather than history.
@@ -495,6 +522,11 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///    tool rather than every app's.
     /// 4. The rest of this turn's matches, then the rest of the family.
     ///
+    /// A message that matches none of the task's tools and reads as
+    /// complete on its own (`FollowUpCheck`) leaves the task: it gets
+    /// the plain ranking and nothing else, even if that is no tool at
+    /// all (T6).
+    ///
     /// The working set decays: a tool not called for `workingSetTurns`
     /// turns leaves it. That is the difference from the thread-wide
     /// pinning this assembler used to do, where one hydration lookup
@@ -526,6 +558,10 @@ public struct DefaultContextAssembler: ContextAssembler {
         // starts a new one: it gets the plain ranking, and the working
         // set only what room is left.
         let task = Set(working).union(family)
+        if self.dropsToolsOnNewTopic, !current.contains(where: task.contains),
+           !FollowUpCheck.couldFollowUp(query, task: Self.taskMessages(in: messages, turns: self.workingSetTurns)) {
+            return current.compactMap { byName[$0] }
+        }
         guard current.isEmpty || current.contains(where: task.contains) else {
             current.prefix(max(0, room - working.count)).forEach(add)
             working.forEach(add)
