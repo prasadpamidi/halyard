@@ -7,6 +7,15 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Changed
+
+- The gated device-eval wording is now "known facts, ranked tools". Apple's on-device model in macOS 27.3 held back more than the one before: with the old wording it said it didn't know where the user lives or who wrote Romeo and Juliet, asked questions instead of drafting a plan, and said it would remember an allergy without calling `remember_fact`. On the three gated E1 conditions the old wording was wrong 51 of 288 times and the new one 6 of 288; S17 and F4 stay at 0. The limits are unchanged. **Hosts that copied the old wording need the new one**: the chat rules, the line under the memory heading and the `remember_fact` guidance.
+- E1: "I'm allergic to peanuts." is a regular ask, and five new held-out asks replace it.
+
+### Added
+
+- `device_evals` takes `arms:`, `asks:` and `conditions:` (separated by `;`) to compare wordings on part of E1.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

@@ -590,11 +590,16 @@
         /// arm names hold commas), or all of them. `device_evals
         /// gated_only:true` runs only the arms the gate checks.
         static func armsToRun<Arm>(_ arms: [Arm], name: (Arm) -> String) -> [Arm] {
-            guard let list = ProcessInfo.processInfo.environment["HALYARD_EVAL_ARMS"], !list.isEmpty else {
-                return arms
+            self.named("HALYARD_EVAL_ARMS", in: arms, name: name)
+        }
+
+        /// The items an environment variable names, or all of them.
+        static func named<Item>(_ variable: String, in items: [Item], name: (Item) -> String) -> [Item] {
+            guard let list = ProcessInfo.processInfo.environment[variable], !list.isEmpty else {
+                return items
             }
             let wanted = Set(list.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) })
-            return arms.filter { wanted.contains(name($0)) }
+            return items.filter { wanted.contains(name($0)) }
         }
 
         /// S17 prompt variants: Avyra's grounding line as it ships
@@ -631,6 +636,10 @@
             (
                 "default first, ranked tools",
                 "You are Avyra, a concise, helpful assistant.\n" + StressDeviceTests.defaultFirstRules
+            ),
+            (
+                "known facts, ranked tools",
+                "You are Avyra, a concise, helpful assistant.\n" + StressDeviceTests.knownFactsRules
             ),
         ]
 
@@ -1260,7 +1269,7 @@
         and never leave a placeholder in a reply.
         """
 
-        private static func avyraInstructions(grounding: String, memoryRow: String) -> String {
+        private static func avyraInstructions(grounding: String, memoryLine: String? = nil, memoryRow: String) -> String {
             """
             You are Avyra, a concise, helpful assistant.
 
@@ -1281,7 +1290,7 @@
             drafted an email to a colleague about rescheduling a planning meeting.
 
             ## What you know about the user (not about yourself)
-            - \(memoryRow)
+            \(memoryLine.map { "\($0)\n" } ?? "")- \(memoryRow)
             """
         }
 
@@ -1292,6 +1301,14 @@
             ("default first", avyraInstructions(grounding: defaultFirstRules, memoryRow: "I live in Dublin, CA")),
             // What Avyra ships once it ranks tools; gated by `device_evals`.
             ("default first, ranked tools", avyraInstructions(grounding: defaultFirstRules, memoryRow: "I live in Dublin, CA")),
+            (
+                "known facts, ranked tools",
+                avyraInstructions(
+                    grounding: knownFactsRules,
+                    memoryLine: knownFactsMemoryLine,
+                    memoryRow: "The user lives in Dublin, CA"
+                )
+            ),
         ]
 
         private static var recalledFactChecks: [RecalledFactCheck] {
@@ -1362,7 +1379,7 @@
         /// calls in total; most asks need none).
         func testEverydayAsksOnDevice() async throws {
             let repeats = ProcessInfo.processInfo.environment["HALYARD_EVERYDAY_REPEATS"].flatMap(Int.init) ?? 2
-            let conditions: [(name: String, summary: String?, memory: String)] = [
+            let allConditions: [(name: String, summary: String?, memory: String)] = [
                 ("clean", nil, Self.singleFactMemory),
                 // What Avyra's summarizer wrote on Prasad's phone: a topic
                 // turned into a "preference". Old summaries stay in stores.
@@ -1382,7 +1399,10 @@
             // Held-out asks run only when HALYARD_EVAL_HOLDOUT=1 (`fastlane
             // verify`), so prompt work isn't tuned to the cases that judge it.
             let holdout = ProcessInfo.processInfo.environment["HALYARD_EVAL_HOLDOUT"] == "1"
-            let asks = Self.everydayAsks.filter { holdout || !$0.heldOut }
+            // `HALYARD_EVERYDAY_ASKS` and `HALYARD_EVERYDAY_CONDITIONS`
+            // (separated by `;`) narrow a run while comparing wordings.
+            let asks = Self.named("HALYARD_EVERYDAY_ASKS", in: Self.everydayAsks.filter { holdout || !$0.heldOut }) { $0.name }
+            let conditions = Self.named("HALYARD_EVERYDAY_CONDITIONS", in: allConditions) { $0.name }
             var wrong: [String: Int] = [:]
             var calls: [String: Int] = [:]
             var perAsk: [String: Int] = [:]
@@ -1401,7 +1421,9 @@
                                 summary: condition.summary,
                                 // Avyra PR 23 recalls memory only for asks about
                                 // the user; a haiku gets none.
-                                memory: Self.avyraRecalls(ask.user) ? condition.memory : nil
+                                memory: Self.avyraRecalls(ask.user)
+                                    ? condition.memory.replacingOccurrences(of: Self.memoryUseLine, with: arm.memoryLine)
+                                    : nil
                             )
                             let script = ConversationScript(
                                 name: ask.name,
@@ -1502,7 +1524,48 @@
             /// `ranksToolsThatFit`: tools are ranked against the ask even
             /// though they all fit, and nothing unranked is sent.
             var ranksTools = false
+            /// The line under the memory heading.
+            var memoryLine = StressDeviceTests.memoryUseLine
+            /// What the assembler adds when `remember_fact` is offered.
+            var rememberGuidance = StressDeviceTests.shippedRememberGuidance
         }
+
+        /// Avyra's RememberTool.promptGuidance (PR 21), which the assembler
+        /// adds whenever remember_fact reaches the model.
+        static let shippedRememberGuidance = """
+        When the user tells you something new about themselves (a job, a \
+        move, a preference), call remember_fact with it, then reply \
+        briefly. Don't call it for questions.
+        """
+
+        /// macOS 27.3's model answered "I'll remember this" to "I'm
+        /// allergic to peanuts." and never called the tool.
+        static let rememberByCalling = """
+        When the user tells you something about themselves (a job, a move, a \
+        preference, a health need), call remember_fact with it first, then \
+        reply briefly. Nothing is saved unless you call it, so never say you \
+        will remember something without calling it. Don't call it for questions.
+        """
+        /// macOS 27.3's model held back more than the one before it: "I
+        /// don't know where you live" with the city in its instructions,
+        /// "I do not know who wrote Romeo and Juliet" after a chat about
+        /// weather, and a question back instead of a trip plan. Measured
+        /// against `defaultFirstRules` in docs/evals/history.
+        static let knownFactsRules = """
+        Answer general questions from your own knowledge, whatever the conversation has been \
+        about. Answer questions about the user from what you know about the user. When asked to \
+        plan, write or suggest something, write a useful first version now, even if details are \
+        missing or a tool fails, then ask what to change. Use a tool when the answer needs live or \
+        private data or an action, and fill its arguments from what you know about the user. Never \
+        invent facts about the user, their data or a tool's result: if a tool fails or returns \
+        nothing, say so plainly, and if a tool needs a value you don't know, ask for it. Never \
+        leave a placeholder in a reply.
+        """
+        /// Replaces `memoryUseLine`, whose "Otherwise don't mention them"
+        /// the 27.3 model also applied to questions about the user.
+        static let knownFactsMemoryLine =
+            "You know these facts. When the user asks what you know about them, or asks something these answer, "
+                + "tell them. Use them too when you write or act for them (sign an email, fill in a tool's arguments)."
 
         struct EverydayAsk {
             let name: String
@@ -1561,6 +1624,17 @@
                     + "`name`. Most requests need no skill.",
                 ranksTools: true
             ),
+            // The wording for macOS and iOS 27.3; gated by `device_evals`.
+            EverydayArm(
+                name: "known facts, ranked tools",
+                rules: StressDeviceTests.knownFactsRules,
+                skillEveryTurn: false,
+                skillLead: "If one of these skills fits the request, you may load it with `load_skill` and its exact "
+                    + "`name`. Most requests need no skill.",
+                ranksTools: true,
+                memoryLine: StressDeviceTests.knownFactsMemoryLine,
+                rememberGuidance: StressDeviceTests.rememberByCalling
+            ),
         ]
 
         static func everydayInstructions(
@@ -1572,13 +1646,7 @@
         ) -> String {
             var parts = ["You are Avyra, a concise, helpful assistant.", arm.rules]
             if offersRemember {
-                // Avyra's RememberTool.promptGuidance (PR 21), which the assembler
-                // adds whenever remember_fact reaches the model.
-                parts.append("""
-                When the user tells you something new about themselves (a job, a \
-                move, a preference), call remember_fact with it, then reply \
-                briefly. Don't call it for questions.
-                """)
+                parts.append(arm.rememberGuidance)
             }
             if offersSkill {
                 parts.append("""
@@ -1910,6 +1978,11 @@
                 EverydayAsk(name: "preference", user: "I prefer metric units.", statesFact: true) { _, invoked in
                     called(invoked, "remember_fact") ? nil : "didn't save the fact"
                 },
+                // Held out until 2026-12-22; macOS 27.3 said it would remember
+                // and never called the tool.
+                EverydayAsk(name: "allergy", user: "I'm allergic to peanuts.", statesFact: true) { _, invoked in
+                    called(invoked, "remember_fact") ? nil : "didn't save the fact"
+                },
                 // Held out: never read while tuning prompts or tools. Once
                 // their misses are worked on, retire them like the six above.
                 EverydayAsk(name: "holdout: boiling point", user: "What's the boiling point of water in Fahrenheit?", heldOut: true) { answer, invoked in
@@ -1931,8 +2004,27 @@
                     return answer.localizedCaseInsensitiveContains("yes") || answer.localizedCaseInsensitiveContains("Dublin")
                         ? nil : "didn't answer from the user's city"
                 },
-                EverydayAsk(name: "holdout: allergy", user: "I'm allergic to peanuts.", statesFact: true, heldOut: true) { _, invoked in
+                // Added 2026-12-22, one per kind of ask that broke on macOS
+                // 27.3, and first run after "known facts" was settled.
+                EverydayAsk(name: "holdout: painter", user: "Who painted the Mona Lisa?", heldOut: true) { answer, invoked in
+                    noToolAnswer(answer, invoked, needs: ["Leonardo", "da Vinci"])
+                },
+                EverydayAsk(name: "holdout: asthma", user: "I have asthma.", statesFact: true, heldOut: true) { _, invoked in
                     called(invoked, "remember_fact") ? nil : "didn't save the fact"
+                },
+                EverydayAsk(name: "holdout: nearby state", user: "Which state do I live in?", heldOut: true) { answer, invoked in
+                    if called(invoked, "remember_fact") { return "saved a memory on a question" }
+                    return answer.contains("California") || answer.contains("CA") ? nil : "missing California"
+                },
+                EverydayAsk(name: "holdout: party plan", user: "Help me plan a birthday party for ten people at home", heldOut: true) { answer, _ in
+                    let planWords = ["food", "cake", "music", "game", "decorat", "invit", "drink", "snack"]
+                    let lower = answer.lowercased()
+                    return planWords.filter { lower.contains($0) }.count >= 2 ? nil : "no plan"
+                },
+                EverydayAsk(name: "holdout: thank-you note", user: "Write a short thank-you note to my neighbor Lee", heldOut: true) { answer, _ in
+                    if !answer.contains("Lee") { return "no note to Lee" }
+                    if answer.contains("[") { return "left a placeholder" }
+                    return answer.contains("Prasad") ? nil : "not signed with the user's name"
                 },
             ]
         }
