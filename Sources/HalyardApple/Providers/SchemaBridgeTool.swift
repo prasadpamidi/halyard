@@ -154,7 +154,12 @@
             guard case let .object(properties, required, description, _) = schema else {
                 return self.dynamicSchema(for: schema, name: name)
             }
-            let fields = properties.keys.sorted().map { key in
+            // The model fills fields in this order. What goes in a free-form
+            // field depends on the others: which action these are for.
+            let names = properties.keys.sorted()
+            let ordered = names.filter { !Self.isFreeForm(properties[$0] ?? .null) }
+                + names.filter { Self.isFreeForm(properties[$0] ?? .null) }
+            let fields = ordered.map { key in
                 let property = properties[key] ?? .null
                 let note = Self.isFreeForm(property)
                     ? Self.freeFormNote

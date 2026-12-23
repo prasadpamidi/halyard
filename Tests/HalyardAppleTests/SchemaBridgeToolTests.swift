@@ -90,6 +90,21 @@
 
         /// A list the tool itself declares with these field names is the
         /// tool's own, and stays a list.
+        /// The model fills fields in order, so what goes in the arguments
+        /// has to come after the action they are for.
+        func testFreeFormFieldsComeLast() throws {
+            let schema = try Self.schema("""
+            {"type":"object","properties":{"args":{"type":"object","additionalProperties":true},
+            "capability":{"type":"string"}},"required":["capability"]}
+            """)
+            let json = try Self.json(GenerationSchema(
+                root: SchemaBridgeTool.argumentsSchema(for: schema, name: "Check"),
+                dependencies: []
+            ))
+            let order = try XCTUnwrap(json.range(of: #""x-order":\["capability","args"\]"#, options: .regularExpression), json)
+            XCTAssertFalse(order.isEmpty)
+        }
+
         func testDeclaredNameValueListIsUntouched() throws {
             let schema = try Self.schema(#"""
             {"type":"object","properties":{"headers":{"type":"array","items":{
