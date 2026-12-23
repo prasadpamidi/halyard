@@ -78,6 +78,7 @@ public init(
     serverLLMResolver: ServerLLMProviderResolver? = nil,
     mlxLLMResolver: MLXLLMProviderResolver? = nil,
     mcpCredentialResolver: MCPCredentialResolver? = nil,
+    mcpCredentialRenewer: MCPCredentialRenewer? = nil,
     skillResolver: WorkflowSkillResolver? = nil
 )
 ```
@@ -197,10 +198,10 @@ for the broader skill model.
 `MCPToolStep` calls a tool on an external MCP (Model Context
 Protocol) server over the Streamable HTTP transport. Each step
 names a `serverURL`, an optional `credentialID`, the `toolName`,
-and an `argsTemplate` map. At run time, `MCPClient` does the
-JSON-RPC handshake (`initialize` → `notifications/initialized` →
-`tools/call`) and returns the concatenated `text` content blocks
-the server emitted.
+and an `argsTemplate` map. At run time, `MCPClient` calls the tool
+and returns the concatenated `text` content blocks the server
+emitted. It speaks both protocol eras: the stateless 2026-07-28
+revision first, then the `initialize` handshake for older servers.
 
 `MCPCredentialResolver` is the bridge to the host's credential
 vault: `@Sendable (UUID) async -> MCPCredential?` where
@@ -208,6 +209,20 @@ vault: `@Sendable (UUID) async -> MCPCredential?` where
 password:)`. A step that names a credential but resolves to `nil`
 fails closed with `MCPError.missingCredential` rather than sending
 an unauthenticated request.
+
+A server that answers 401 or 403 fails with
+`MCPError.authorizationRequired`, which carries the parsed
+`WWW-Authenticate` challenge: the error, the scopes needed and where
+the server describes signing in. To recover instead, supply a new
+credential and the call is sent once more. The server didn't run what
+it refused, so that is safe for calls that change something.
+
+- For a client of your own, pass `onAuthorizationChallenge:`.
+- For workflow steps, pass the compiler an `MCPCredentialRenewer`:
+  `@Sendable (UUID, MCPAuthorizationChallenge) async -> MCPCredential?`.
+
+Halyard doesn't sign anyone in. Showing a sign-in page, and storing and
+refreshing tokens, is the host's job.
 
 ## Storage
 

@@ -261,6 +261,7 @@ extension WorkflowCompiler {
         sink: (any WorkflowEventSink)?
     ) {
         let resolver = self.mcpCredentialResolver
+        let renewer = self.mcpCredentialRenewer
         graph.addNode(name, WorkflowCompiler.instrument(
             nodeID: step.id,
             outputBinding: step.outputBinding,
@@ -269,7 +270,8 @@ extension WorkflowCompiler {
             let text = try await WorkflowCompiler.executeMCPTool(
                 step: step,
                 state: state,
-                resolver: resolver
+                resolver: resolver,
+                renewer: renewer
             )
             var next = state
             next.bindings[step.outputBinding] = .string(text)
@@ -293,7 +295,8 @@ extension WorkflowCompiler {
     static func executeMCPTool(
         step: MCPToolStep,
         state: WorkflowState,
-        resolver: MCPCredentialResolver?
+        resolver: MCPCredentialResolver?,
+        renewer: MCPCredentialRenewer? = nil
     ) async throws -> String {
         let resolvedServerURL = TemplateInterpolator
             .render(step.serverURL, bindings: state.bindings)
@@ -326,7 +329,13 @@ extension WorkflowCompiler {
         let resolvedToolName = TemplateInterpolator
             .render(step.toolName, bindings: state.bindings)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let client = MCPClient(serverURL: url, credential: credential)
+        let credentialID = step.credentialID
+        let client = MCPClient(serverURL: url, credential: credential) { challenge in
+            guard let credentialID else {
+                return nil
+            }
+            return await renewer?(credentialID, challenge)
+        }
         return try await client.callTool(name: resolvedToolName, arguments: arguments)
     }
 
@@ -434,6 +443,7 @@ extension WorkflowCompiler {
             serverLLMResolver: self.serverLLMResolver,
             mlxLLMResolver: self.mlxLLMResolver,
             mcpCredentialResolver: self.mcpCredentialResolver,
+            mcpCredentialRenewer: self.mcpCredentialRenewer,
             callerPluginID: callerPluginID,
             attended: attended
         )
@@ -599,7 +609,8 @@ extension WorkflowCompiler {
             let text = try await WorkflowCompiler.executeMCPTool(
                 step: step,
                 state: state,
-                resolver: context.mcpCredentialResolver
+                resolver: context.mcpCredentialResolver,
+                renewer: context.mcpCredentialRenewer
             )
             var next = state
             next.bindings[step.outputBinding] = .string(text)
@@ -644,6 +655,7 @@ extension WorkflowCompiler {
         let serverLLMResolver: ServerLLMProviderResolver?
         let mlxLLMResolver: MLXLLMProviderResolver?
         let mcpCredentialResolver: MCPCredentialResolver?
+        let mcpCredentialRenewer: MCPCredentialRenewer?
         let callerPluginID: String
         let attended: Bool
     }

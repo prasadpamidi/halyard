@@ -159,11 +159,11 @@ let package = Package(
         // Streamable HTTP transport so the client handles the full
         // protocol surface — SSE *and* JSON responses, session
         // management, and every content-block type — against arbitrary
-        // third-party servers we don't control. The `MCP` library target
-        // only pulls swift-system + swift-log (already in our graph) +
-        // the small `eventsource` package; swift-nio is confined to the
-        // SDK's conformance executables, which we don't link.
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "0.12.0"),
+        // third-party servers we don't control. 1.0 is the first release
+        // that speaks the stateless 2026-07-28 protocol. swift-nio is
+        // confined to the SDK's conformance executables, which we don't
+        // link.
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
 
         // MARK: - MLX / VoiceKokoro dependencies
 
