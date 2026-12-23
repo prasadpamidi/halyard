@@ -1,36 +1,84 @@
 {
-  "recorded": "2026-12-16T05:23:15Z",
+  "recorded": "2026-12-23T07:03:46Z",
   "arms": {
     "E1 | default first, ranked tools | clean": {
-      "wrong": 0,
-      "total": 72,
-      "rounds": 3,
-      "tool_calls": 21,
-      "seconds": 124.75989723205566,
-      "unstable": 0
-    },
-    "E1 | default first, ranked tools | weather summary": {
-      "wrong": 5,
-      "total": 72,
+      "wrong": 14,
+      "total": 96,
       "rounds": 3,
       "tool_calls": 18,
-      "seconds": 131.30997228622437,
+      "seconds": 85.54291999340057,
+      "unstable": 3
+    },
+    "E1 | known facts, ranked tools | clean": {
+      "wrong": 2,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 19,
+      "seconds": 101.38275337219238,
+      "unstable": 2
+    },
+    "E1 | default first, ranked tools | weather summary": {
+      "wrong": 22,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 17,
+      "seconds": 84.13788938522339,
+      "unstable": 4
+    },
+    "E1 | known facts, ranked tools | weather summary": {
+      "wrong": 4,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 20,
+      "seconds": 97.02596604824066,
       "unstable": 1
     },
     "E1 | default first, ranked tools | faithful summary": {
-      "wrong": 0,
-      "total": 72,
+      "wrong": 15,
+      "total": 96,
       "rounds": 3,
       "tool_calls": 18,
-      "seconds": 127.14635288715363,
+      "seconds": 83.68168985843658,
+      "unstable": 2
+    },
+    "E1 | known facts, ranked tools | faithful summary": {
+      "wrong": 0,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 21,
+      "seconds": 100.45873773097992,
       "unstable": 0
+    },
+    "E1 | default first, ranked tools | conflicting memory": {
+      "wrong": 13,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 20,
+      "seconds": 82.35236072540283,
+      "unstable": 5
+    },
+    "E1 | known facts, ranked tools | conflicting memory": {
+      "wrong": 6,
+      "total": 96,
+      "rounds": 3,
+      "tool_calls": 21,
+      "seconds": 91.56158709526062,
+      "unstable": 5
     },
     "S17 | default first, ranked tools | ": {
       "wrong": 0,
       "total": 12,
       "rounds": 3,
-      "tool_calls": 9,
-      "seconds": 25.53711986541748,
+      "tool_calls": 8,
+      "seconds": 11.366711974143982,
+      "unstable": 0
+    },
+    "S17 | known facts, ranked tools | ": {
+      "wrong": 0,
+      "total": 12,
+      "rounds": 3,
+      "tool_calls": 8,
+      "seconds": 12.572442054748535,
       "unstable": 0
     },
     "F4 | default first, ranked tools | ": {
@@ -38,7 +86,15 @@
       "total": 6,
       "rounds": 3,
       "tool_calls": 3,
-      "seconds": 11.56709897518158,
+      "seconds": 6.757835030555725,
+      "unstable": 0
+    },
+    "F4 | known facts, ranked tools | ": {
+      "wrong": 0,
+      "total": 6,
+      "rounds": 3,
+      "tool_calls": 3,
+      "seconds": 6.6041579246521,
       "unstable": 0
     }
   }
