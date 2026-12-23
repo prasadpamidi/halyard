@@ -27,9 +27,11 @@ struct DeviceEvalRecord: Codable, Equatable {
     var answer: String = ""
     var calls: [String] = []
     var seconds: Double = 0
+    /// What the model was sent, when the suite records it.
+    var request: String?
 
     enum CodingKeys: String, CodingKey {
-        case suite, arm, condition, round, passed, reason, answer, calls, seconds
+        case suite, arm, condition, round, passed, reason, answer, calls, seconds, request
         case caseName = "case"
         case toolCalls = "tool_calls"
     }
