@@ -88,7 +88,12 @@ actor FakeMCPTransport: Transport {
                 "inputSchema": ["type": "object"] as [String: Any],
                 "_meta": ["ui": ["resourceUri": "ui://echo/card"]],
             ]
-            result = ["tools": [echo]]
+            let refresh: [String: Any] = [
+                "name": "refresh",
+                "inputSchema": ["type": "object"] as [String: Any],
+                "_meta": ["ui": ["resourceUri": "ui://echo/card", "visibility": ["app"]] as [String: Any]],
+            ]
+            result = ["tools": [echo, refresh]]
         case "resources/list":
             if let failure = self.failCalls[self.tally.call()] {
                 throw failure
@@ -114,7 +119,10 @@ actor FakeMCPTransport: Transport {
             if let failure = self.failCalls[number] {
                 throw failure
             }
-            result = ["content": [["type": "text", "text": "call \(number)"]]]
+            result = [
+                "content": [["type": "text", "text": "call \(number)"]],
+                "structuredContent": ["count": number, "tags": ["a", "b"]] as [String: Any],
+            ]
         default:
             result = [:]
         }

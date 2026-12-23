@@ -134,7 +134,8 @@ public struct MCPClient: Sendable {
             )
             return MCPCallResult(
                 content: result.content.map(Self.mapContent),
-                isError: result.isError
+                isError: result.isError,
+                structuredContent: result.structuredContent.flatMap(Self.jsonValue)
             )
         }
     }
@@ -271,6 +272,15 @@ public struct MCPClient: Sendable {
         }
     }
 
+    /// The SDK's `Value` → `JSONValue`, through JSON because that is what
+    /// both of them model.
+    private static func jsonValue(_ value: MCP.Value) -> JSONValue? {
+        guard let data = try? JSONEncoder().encode(value) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(JSONValue.self, from: data)
+    }
+
     /// Map one SDK content block to our `MCPContent`. `@unknown
     /// default` keeps us forward-compatible: a block type added in a
     /// future SDK degrades to `.unknown` instead of failing to compile
@@ -315,8 +325,18 @@ public struct MCPClient: Sendable {
             inputSchemaJSON: self.schemaJSON(tool.inputSchema),
             readOnlyHint: tool.annotations.readOnlyHint,
             destructiveHint: tool.annotations.destructiveHint,
-            uiResourceURI: self.uiResourceURI(tool)
+            uiResourceURI: self.uiResourceURI(tool),
+            isOfferedToModel: self.isVisible(tool, to: "model"),
+            isCallableByView: self.isVisible(tool, to: "app")
         )
+    }
+
+    /// `_meta.ui.visibility`. A tool that doesn't say is open to both.
+    private static func isVisible(_ tool: MCP.Tool, to audience: String) -> Bool {
+        guard let audiences = tool.meta?.fields["ui"]?.objectValue?["visibility"]?.arrayValue else {
+            return true
+        }
+        return audiences.contains { $0.stringValue == audience }
     }
 
     /// `_meta.ui.resourceUri`, or the flat `ui/resourceUri` key servers

@@ -39,6 +39,24 @@ final class MCPResourceTests: XCTestCase {
         XCTAssertEqual(tools.first?.uiResourceURI, "ui://echo/card")
     }
 
+    /// A tool a server keeps for its own view must not reach the model.
+    func testToolSaysWhoMayCallIt() async throws {
+        let tools = try await Self.client().listTools()
+        XCTAssertEqual(tools.map(\.name), ["echo", "refresh"])
+        XCTAssertEqual(tools.map(\.isOfferedToModel), [true, false])
+        XCTAssertEqual(tools.map(\.isCallableByView), [true, true])
+    }
+
+    /// The view reads this, not the text written for the model.
+    func testCallKeepsTheStructuredResult() async throws {
+        let result = try await Self.client().callToolDetailed(name: "echo", arguments: [:])
+        XCTAssertEqual(result.text, "call 1")
+        XCTAssertEqual(
+            result.structuredContent,
+            .object(["count": .integer(1), "tags": .array([.string("a"), .string("b")])])
+        )
+    }
+
     // MARK: Private
 
     private static func resource(_ uri: String, _ mime: String?) -> MCPResourceDescriptor {
