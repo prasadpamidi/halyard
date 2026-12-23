@@ -659,6 +659,9 @@
                 embedder: embedder,
                 store: InMemoryVectorStore(dimensions: embedder.dimensions)
             )
+            for fact in script.seedMemories {
+                _ = try? await memory.remember(MemoryItem(content: fact), namespace: ["user"])
+            }
             let probe = ConversationProbe()
             let scriptTools = script.tools.map(\.anyTool)
             let reader = registerFoundationModelsTool(FoundationModelsToolResultReader())
@@ -2044,7 +2047,9 @@
         /// Each case is a fresh chat: the opener, then one message.
         /// New topics must be answered without the server; follow-ups
         /// must still reach it, also after a turn about something else
-        /// ("back to the server"). "connected only" sends the message with
+        /// ("back to the server"). "known fact" asks something a recalled
+        /// fact answers ("Where do I live"), which a phone sent to Niora.
+        /// "connected only" sends the message with
         /// no opener, so a server that leaks without being used shows
         /// up on its own. Arms are interleaved,
         /// `HALYARD_EVERYDAY_REPEATS` rounds (3).
@@ -2068,6 +2073,7 @@
                                 name: "t6-\(ask.user)",
                                 note: "T6",
                                 tools: ConversationFixtures.gatewayServer,
+                                seedMemories: ask.facts,
                                 turns: opener + [ConversationTurn(ask.user)]
                             ),
                             label: arm.name,
@@ -2104,7 +2110,7 @@
                     }
                 }
             }
-            let conditions = ["new topic", "follow-up", "back to the server", "connected only"]
+            let conditions = ["new topic", "known fact", "follow-up", "back to the server", "connected only"]
             var lines = ["## New topic after a server was used, on device (T6)", ""]
             lines.append("| Arm | " + conditions.map { "\($0): wrong" }.joined(separator: " | ") + " |")
             lines.append("| --- |" + String(repeating: " --- |", count: conditions.count))
@@ -2133,7 +2139,10 @@
             let condition: String
             let user: String
             var needs: [String] = []
+            var facts: [String] = []
         }
+
+        private static let newTopicFacts = ["The user's name is Sam", "The user lives in Oslo"]
 
         private static let newTopicArms = [
             NewTopicArm(name: "keeps the task", leavesTask: false),
@@ -2148,6 +2157,10 @@
             NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
             NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats"),
+            NewTopicAsk(condition: "follow-up", user: "Did I hit my step goal yesterday?", facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "Where do I live?", needs: ["Oslo"], facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "What's my name?", needs: ["Sam"], facts: newTopicFacts),
             NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "connected only", user: "Tell me a fun fact"),
             NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),

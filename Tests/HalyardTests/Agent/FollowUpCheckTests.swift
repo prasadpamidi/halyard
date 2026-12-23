@@ -90,7 +90,75 @@ struct FollowUpCheckTests {
         #expect(on.tools.count == 5)
     }
 
+    @Test("A question a recalled fact answers stands on its own", arguments: [
+        "Where do I live?", "Where do I liven", "What city do I live in?", "Do you know where I live?",
+        "What's my name?", "Can you tell me my name", "Who am I?", "Where do I work?", "Where does my sister live?",
+        "What do I like?", "Can I eat gluten?",
+    ])
+    func answeredByFact(text: String) {
+        #expect(!FollowUpCheck.couldFollowUp(text, task: Self.task, knownFacts: Self.facts))
+        // Nothing recalled: the server may know.
+        #expect(FollowUpCheck.couldFollowUp(text, task: Self.task))
+    }
+
+    @Test("A question the recalled facts don't answer still reaches the server", arguments: [
+        "Did I hit my water goal?", "Did I drink water?", "How much water have I had?", "What's my weight?", "What's my home workout?",
+        "How did I sleep?", "What's my goal?", "Where do I live according to that?", "Do I need to drink more water today?",
+        "What's my training program?",
+    ])
+    func notAnsweredByFact(text: String) {
+        #expect(FollowUpCheck.couldFollowUp(text, task: Self.task, knownFacts: Self.facts))
+    }
+
+    @Test("Somebody else's fact doesn't answer a question about the user")
+    func othersFact() {
+        let facts = ["The user's sister lives in Denver"]
+        #expect(FollowUpCheck.couldFollowUp("Where do I live?", task: Self.task, knownFacts: facts))
+        #expect(!FollowUpCheck.couldFollowUp("Where does my sister live?", task: Self.task, knownFacts: facts))
+    }
+
+    @Test("Only the facts recalled for this message count")
+    func recalledForThisMessage() async throws {
+        let memory = InMemoryMemoryStore(facts: ["The user lives in Oslo"])
+        let recall = RAGMiddleware(memoryStore: memory, namespace: ["user"], instructionPrefix: "## Facts")
+        let asked = try await recall.beforeStep(AgentState(messages: Self.used + [.user("Where do I live?")]))
+        let request = await Self.assemble(asked.messages)
+        #expect(request.tools.isEmpty)
+        #expect(request.messages.filter { $0.role != .system }.map(\.textContent) == ["Where do I live?"])
+        #expect(request.messages.contains { $0.textContent.contains("lives in Oslo") })
+
+        // The block is left over from an earlier message.
+        let later = asked.messages + [.assistant("Oslo."), .user("Where do I live?")]
+        #expect(RAGMiddleware.recalledFacts(in: later).isEmpty)
+        #expect(await Self.assemble(later).tools.count == 5)
+    }
+
     // MARK: Private
+
+    /// Returns every fact for any query.
+    private struct InMemoryMemoryStore: MemoryStore {
+        let facts: [String]
+
+        func remember(_ item: MemoryItem, namespace: [String]) async throws -> MemoryRef {
+            MemoryRef(id: item.id, namespace: namespace)
+        }
+
+        func recall(query _: String, namespace _: [String], topK _: Int, filter _: VectorFilter?) async throws -> [MemoryMatch] {
+            self.facts.map { MemoryMatch(item: MemoryItem(content: $0), score: 1) }
+        }
+
+        func forget(id _: String, namespace _: [String]) async throws {}
+
+        func list(namespace _: [String], limit _: Int) async throws -> [MemoryItem] {
+            self.facts.map { MemoryItem(content: $0) }
+        }
+    }
+
+    private static let facts = [
+        "The user's name is Sam", "The user lives in Oslo", "The user works at Acme", "The user's weight is 80 kg",
+        "The user's sister lives in Denver", "The user likes jazz", "The user can't eat gluten",
+        "The user wants to drink more water",
+    ]
 
     private static func request(_ messages: [Message]) async -> [Message] {
         await self.assemble(messages).messages.filter { $0.role != .system }

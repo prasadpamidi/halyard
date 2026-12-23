@@ -49,6 +49,14 @@
     },
     {
       "suite": "T6",
+      "title": "A question a recalled fact answers",
+      "arm": "leaves the task",
+      "condition": "known fact",
+      "max_wrong_rate": 0.1,
+      "min_rounds": 3
+    },
+    {
+      "suite": "T6",
       "title": "Follow-up still reaches the server",
       "arm": "leaves the task",
       "condition": "follow-up",

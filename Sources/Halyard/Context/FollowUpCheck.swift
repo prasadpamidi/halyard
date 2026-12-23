@@ -20,12 +20,25 @@ import Foundation
 enum FollowUpCheck {
     // MARK: Internal
 
+    /// Words that open a complete question or request.
+    static let openers: Set<String> = [
+        "what", "what's", "who", "who's", "when", "where", "where's", "why", "which", "how", "how's", "tell", "give",
+        "write", "draft", "explain", "describe", "define", "translate", "suggest", "recommend",
+        "is", "are", "can", "could", "do", "does", "will", "would", "should",
+    ]
+
+    static let functionWords: Set<String> = openers.union(leadIns).union(references).union([
+        "a", "an", "the", "of", "in", "on", "at", "to", "for", "from", "with", "about", "by",
+        "i", "i'm", "me", "my", "we", "our", "you", "your", "was", "were", "am", "be", "did", "has", "have", "had",
+    ])
+
     /// - Parameters:
     ///   - text: The user's latest message.
     ///   - task: What the user and the assistant said in the turns that
     ///     called the tools. Tool results are left out: a large one shares a
     ///     word with nearly anything.
-    static func couldFollowUp(_ text: String, task: [Message]) -> Bool {
+    ///   - knownFacts: What was recalled about the user for this message.
+    static func couldFollowUp(_ text: String, task: [Message], knownFacts: [String] = []) -> Bool {
         let words = Self.words(in: text)
         guard !words.isEmpty else {
             return true
@@ -43,7 +56,10 @@ enum FollowUpCheck {
         if Self.leadIns.contains(words[0]) || (["what", "how"].contains(words[0]) && words[1] == "about") {
             return true
         }
-        if words.contains(where: Self.references.contains) || Self.asksAboutUser(words) {
+        if words.contains(where: Self.references.contains) {
+            return true
+        }
+        if Self.asksAboutUser(words), !KnownFactCheck.answers(words, from: knownFacts) {
             return true
         }
         if Self.answersQuestion(words, task: task) {
@@ -53,6 +69,14 @@ enum FollowUpCheck {
         return task.contains { message in
             !subject.isDisjoint(with: LexicalToolSelector.tokenize(message.textContent))
         }
+    }
+
+    /// Lowercased, with curly apostrophes straightened and other
+    /// punctuation dropped.
+    static func words(in text: String) -> [String] {
+        let straight = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        let spaced = String(straight.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " })
+        return spaced.split(separator: " ").map(String.init)
     }
 
     // MARK: Private
@@ -85,13 +109,6 @@ enum FollowUpCheck {
         "avyra"
     ]
 
-    /// Words that open a complete question or request.
-    private static let openers: Set<String> = [
-        "what", "what's", "who", "who's", "when", "where", "where's", "why", "which", "how", "how's", "tell", "give",
-        "write", "draft", "explain", "describe", "define", "translate", "suggest", "recommend",
-        "is", "are", "can", "could", "do", "does", "will", "would", "should",
-    ]
-
     /// Openings that continue what came before.
     private static let leadIns: Set<String> = [
         "and", "but", "or", "also", "then", "so", "ok", "okay", "yes", "yeah", "yep", "sure", "no", "nope", "now",
@@ -110,11 +127,6 @@ enum FollowUpCheck {
         "today", "tomorrow", "yesterday", "tonight", "weekend", "week", "month",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     ]
-
-    private static let functionWords: Set<String> = openers.union(leadIns).union(references).union([
-        "a", "an", "the", "of", "in", "on", "at", "to", "for", "from", "with", "about", "by",
-        "i", "i'm", "me", "my", "we", "our", "you", "your", "was", "were", "am", "be", "did", "has", "have", "had",
-    ])
 
     private static func isSmallTalk(_ words: [String]) -> Bool {
         var rest = words[...]
@@ -156,11 +168,5 @@ enum FollowUpCheck {
         }
         let reply = task.last { $0.role == .assistant }?.textContent ?? ""
         return reply.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
-    }
-
-    private static func words(in text: String) -> [String] {
-        let straight = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
-        let spaced = String(straight.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " })
-        return spaced.split(separator: " ").map(String.init)
     }
 }

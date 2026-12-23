@@ -936,6 +936,19 @@ wouldn't name Japan's capital.
 `leavesTaskOnNewTopic` does the last row. A follow-up's request is identical
 with it on or off (`FollowUpCheckTests`). `device_evals` gates T6 from here on.
 
+**Questions a recalled fact answers.** In a later phone chat (0.15.2), "Where
+do I liven" after a Niora question was still offered Niora's five tools, with
+"The user lives in ..." recalled for that very message: "I" always counted as
+asking for the server's data. The model called a location lookup that doesn't
+exist and opened with its error. `KnownFactCheck` now looks at the facts
+`RAGMiddleware` recalled for the message: when every word that carries the
+question is in one of them, the message leaves the task. Facts with a number
+and questions about what the user did ("Did I hit my goal?") don't count,
+because the server may know better. The new script `server-then-known-facts`
+holds this: with it, T6 met 44 of 54 expectations on both Avyra arms before and
+54 of 54 after, and no other verdict moved in either tier.
+`testNewTopicOnDevice` has a gated "known fact" condition.
+
 Open:
 
 - **T6b**: follow-ups are judged on reaching the server, not on being true. Its

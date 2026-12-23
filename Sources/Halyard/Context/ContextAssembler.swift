@@ -542,7 +542,11 @@ public struct DefaultContextAssembler: ContextAssembler {
         // set only what room is left.
         let task = Set(working).union(family)
         if self.leavesTaskOnNewTopic, !current.contains(where: task.contains),
-           !FollowUpCheck.couldFollowUp(query, task: Self.taskMessages(in: messages, turns: self.workingSetTurns)) {
+           !FollowUpCheck.couldFollowUp(
+               query,
+               task: Self.taskMessages(in: messages, turns: self.workingSetTurns),
+               knownFacts: RAGMiddleware.recalledFacts(in: messages)
+           ) {
             return current.compactMap { byName[$0] }
         }
         guard current.isEmpty || current.contains(where: task.contains) else {
@@ -827,7 +831,11 @@ extension DefaultContextAssembler {
         let called = Set(indices.flatMap { messages[$0].toolCalls.map(\.name) }).subtracting(self.pinnedToolNames)
         let said = indices.sorted().map { messages[$0] }.filter { $0.role != .tool }
         guard !indices.isEmpty, !selected.contains(where: { called.contains($0.name) }),
-              !FollowUpCheck.couldFollowUp(messages[latest].textContent, task: said) else {
+              !FollowUpCheck.couldFollowUp(
+                  messages[latest].textContent,
+                  task: said,
+                  knownFacts: RAGMiddleware.recalledFacts(in: messages)
+              ) else {
             return messages
         }
         return messages.enumerated().filter { !indices.contains($0.offset) }.map(\.element)

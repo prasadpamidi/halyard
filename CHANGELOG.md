@@ -7,6 +7,10 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- A question about the user that a recalled fact answers no longer goes to the MCP server used just before it (T6). "I" or "my" in a message always counted as asking for the server's data, so after a question about Niora, "Where do I live" was offered Niora's tools with the user's city already recalled, and the on-device model called a lookup that doesn't exist and opened with its error. `RAGMiddleware` now marks the facts it recalled, and `DefaultContextAssembler` leaves the server's tools and turns out when one of them answers the question. "Did I hit my goal?" still reaches the server, and so does anything no recalled fact covers. A fact with a number in it (a weight, a target) doesn't count, since the server may have a newer one.
+
 ## [0.15.2] - 2026-12-23
 
 ### Fixed
