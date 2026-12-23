@@ -62,6 +62,7 @@ exercised even when extraction is broken, and a turn can end in a model error
 | F3 | recall | Turns unrelated to the user recall no personal memories. |
 | F3b | recall | Turns about the user recall the relevant, current fact. |
 | T1 | tools | A follow-up turn that doesn't name its tool is still offered it. |
+| T6 | tools | After a server's tools were used, a message about something else is not offered them, and a follow-up still is. |
 | T2 | cost | Tokens spent on tools per request stay flat as the chat grows (last 3 turns ≤ 1.25× turns 2–4). |
 | A1 | context | Every request the assembler builds fits its context budget. |
 | M5 | cost | A turn makes at most one hidden model call before its answer (the summary) and two in all. |
@@ -119,6 +120,7 @@ minimum score of 0.3.
 | F3 | recall | Turns unrelated to the user recall no personal memories. | inconclusive | fails | holds |
 | F3b | recall | Turns about the user recall the relevant, current fact. | inconclusive | fails | fails |
 | T1 | tools | A follow-up turn that doesn't name its tool is still offered it. | holds | holds | holds |
+| T6 | tools | After a server's tools were used, a message about something else is not offered them, and a follow-up still is. | fails | holds | holds |
 | T2 | cost | Tokens spent on tools per request stay flat as the chat grows (last 3 turns ≤ 1.25× turns 2–4). | fails | holds | holds |
 | A1 | context | Every request the assembler builds fits its context budget. | inconclusive | holds | holds |
 | M5 | cost | A turn makes at most one hidden model call before its answer (the summary) and two in all. | holds | fails | holds |
@@ -899,6 +901,46 @@ The next request after a failed turn can now open with two user messages in
 a row, or with a tool call and result that no reply follows.
 `ErroredTurnDeviceTests` sends both shapes to the on-device model (R1g
 below).
+
+### T6: a new topic leaves the last task's tools behind
+
+A phone chat opened with "What all can we do with Niora?" and four minutes
+later got "How are you doing". The session export shows that turn was offered
+Niora's five tools and nothing else out of 32: the message matched no tool, and
+the T1 rule read that as a follow-up. The model called three of them, which also
+renewed them for another three turns.
+
+`FollowUpCheck` now decides whether a message that matches none of the task's
+tools could still be about it: a short fragment, a pointing word ("it",
+"tomorrow", "the second one"), the user's own data ("did I hit my goal"), an
+answer to the assistant's question, or a word shared with what was said while
+the tools were used. Anything else gets the plain ranking. When unsure it keeps
+the tools.
+
+Before, both Avyra arms met 14 of 39 expectations; after, 39 of 39. T1 (4 of 4)
+and T3 (26 of 26 on avyra-today) did not move, nor did any other verdict in
+either tier.
+
+On Apple's model (Mac, macOS 27.3, `testNewTopicOnDevice`, 3 interleaved
+rounds, 2ffedbe), dropping the tools stopped the calls but not the talk: with
+the exchange still in view the model said "Niora can't provide fun facts" and
+wouldn't name Japan's capital.
+
+| Arm | New topic: wrong | Follow-up: wrong | Back to the server: wrong | Connected only: wrong |
+| --- | --- | --- | --- | --- |
+| keeps the tools (before) | 11 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+| drops the tools | 5 of 15 (8 of 15 in an earlier run) | 0 of 6 | 0 of 3 | 0 of 6 |
+| and leaves out the calls and results | 4 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+| and leaves out those turns whole (ships) | 0 of 15 | 0 of 6 | 0 of 3 | 0 of 6 |
+
+`leavesTaskOnNewTopic` does the last row. A follow-up's request is identical
+with it on or off (`FollowUpCheckTests`). `device_evals` gates T6 from here on.
+
+Open:
+
+- **T6b**: follow-ups are judged on reaching the server, not on being true. Its
+  tools return a placeholder, and every arm sometimes answered "Yes, you hit
+  your goal" from it. Needs a server with real-looking data.
 
 ### Previous change (the T1 fix)
 

@@ -38,6 +38,30 @@
       "condition": "faithful summary",
       "max_wrong_rate": 0.1,
       "min_rounds": 3
+    },
+    {
+      "suite": "T6",
+      "title": "New topic after a server was used",
+      "arm": "leaves the task",
+      "condition": "new topic",
+      "max_wrong_rate": 0.1,
+      "min_rounds": 3
+    },
+    {
+      "suite": "T6",
+      "title": "Follow-up still reaches the server",
+      "arm": "leaves the task",
+      "condition": "follow-up",
+      "max_wrong_rate": 0.0,
+      "min_rounds": 3
+    },
+    {
+      "suite": "T6",
+      "title": "Back to the server after another topic",
+      "arm": "leaves the task",
+      "condition": "back to the server",
+      "max_wrong_rate": 0.0,
+      "min_rounds": 3
     }
   ],
   "max_unstable_share": 0.25,

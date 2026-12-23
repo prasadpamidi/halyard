@@ -78,6 +78,12 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///   - workingSetTurns: How many turns a tool the model called stays
     ///     offered while ranking runs (T1). `0` ranks on the latest
     ///     message alone, as before.
+    ///   - leavesTaskOnNewTopic: Let a message that reads as complete on
+    ///     its own ("How are you doing", "Tell me a joke") leave the last
+    ///     task behind (T6): its tools are not offered, and the turns
+    ///     that called tools are left out of the request. The saved
+    ///     history is never changed, so a later follow-up gets them
+    ///     back. On by default.
     ///   - onAllocation: Called with the breakdown after each assembly.
     ///
     ///     Without this the accounting is computed and discarded, which
@@ -103,6 +109,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         unrankedFillLimit: Int? = nil,
         ranksToolsThatFit: Bool = false,
         workingSetTurns: Int = 3,
+        leavesTaskOnNewTopic: Bool = true,
         memoryMessagePrefix: String? = nil,
         onAllocation: (@Sendable (ContextAllocation) -> Void)? = nil,
         onAssembled: (@Sendable (AssembledContext) -> Void)? = nil
@@ -113,6 +120,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         self.unrankedFillLimit = unrankedFillLimit
         self.ranksToolsThatFit = ranksToolsThatFit
         self.workingSetTurns = max(0, workingSetTurns)
+        self.leavesTaskOnNewTopic = leavesTaskOnNewTopic
         self.memoryMessagePrefix = memoryMessagePrefix
         self.onAllocation = onAllocation
         self.onAssembled = onAssembled
@@ -157,8 +165,9 @@ public struct DefaultContextAssembler: ContextAssembler {
         // whole messages oldest-first and never drops the newest, so a
         // few very large recent results are beyond its reach entirely —
         // it trims the conversation down to nothing and still overflows.
+        let relevant = self.settingToolTurnsAside(in: state.messages, selected: selectedTools)
         let (bounded, truncated) = self.boundToolResults(
-            Self.strippingPastReasoning(from: state.messages),
+            Self.strippingPastReasoning(from: relevant),
             limit: budget.toolResultTokenLimit
         )
         let history = self.windowMessages(bounded, limit: remaining)
@@ -179,7 +188,7 @@ public struct DefaultContextAssembler: ContextAssembler {
             toolsOffered: tools.count,
             toolsSelected: selectedTools.count,
             selectedToolNames: selectedTools.map(\.name),
-            messagesDropped: history.dropped,
+            messagesDropped: history.dropped + state.messages.count - relevant.count,
             memoriesDropped: 0,
             toolResultsTruncated: truncated,
             compactedToolNames: Self.compactedNames(selectedTools, from: tools)
@@ -318,6 +327,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     /// How many turns back a called tool stays in the working set (see
     /// `rankWithWorkingSet`). `0` ranks on the latest message alone.
     private let workingSetTurns: Int
+    private let leavesTaskOnNewTopic: Bool
 
     /// Identifies the recalled-memory block so its cost is reported as
     /// memory rather than history.
@@ -495,6 +505,11 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///    tool rather than every app's.
     /// 4. The rest of this turn's matches, then the rest of the family.
     ///
+    /// A message that matches none of the task's tools and reads as
+    /// complete on its own (`FollowUpCheck`) leaves the task: it gets
+    /// the plain ranking and nothing else, even if that is no tool at
+    /// all (T6).
+    ///
     /// The working set decays: a tool not called for `workingSetTurns`
     /// turns leaves it. That is the difference from the thread-wide
     /// pinning this assembler used to do, where one hydration lookup
@@ -526,6 +541,10 @@ public struct DefaultContextAssembler: ContextAssembler {
         // starts a new one: it gets the plain ranking, and the working
         // set only what room is left.
         let task = Set(working).union(family)
+        if self.leavesTaskOnNewTopic, !current.contains(where: task.contains),
+           !FollowUpCheck.couldFollowUp(query, task: Self.taskMessages(in: messages, turns: self.workingSetTurns)) {
+            return current.compactMap { byName[$0] }
+        }
         guard current.isEmpty || current.contains(where: task.contains) else {
             current.prefix(max(0, room - working.count)).forEach(add)
             working.forEach(add)
@@ -757,6 +776,61 @@ public struct DefaultContextAssembler: ContextAssembler {
             dropped: trimmed.dropped,
             tokens: trimmed.messages.reduce(0) { $0 + cost($1) }
         )
+    }
+}
+
+// MARK: - New topics
+
+extension DefaultContextAssembler {
+    /// What the user and the assistant said in the turns that called the
+    /// working set: the last `turns` before this one, less those that
+    /// called nothing. Without that, two jokes in a row would share a
+    /// word and bring the tools back.
+    static func taskMessages(in messages: [Message], turns: Int) -> [Message] {
+        guard let latest = messages.lastIndex(where: { $0.role == .user }) else {
+            return []
+        }
+        let earlier = messages[..<latest]
+        let starts = Array(earlier.indices.filter { earlier[$0].role == .user }.suffix(turns))
+        return starts.enumerated().flatMap { position, start -> [Message] in
+            let end = position + 1 < starts.count ? starts[position + 1] : latest
+            let turn = earlier[start..<end]
+            guard turn.contains(where: { !$0.toolCalls.isEmpty }) else {
+                return []
+            }
+            return turn.filter { $0.role == .user || $0.role == .assistant }
+        }
+    }
+
+    /// The messages a new topic is answered from.
+    ///
+    /// Not offering a server's tools wasn't enough on device: with the
+    /// exchange about the server still in view, the model said "Niora
+    /// doesn't provide fun facts" and wouldn't name Japan's capital, 8
+    /// times in 15, and never in chats without the exchange. Leaving out
+    /// only the calls and results still failed 4 in 15; leaving out the
+    /// whole turns, 0 in 15.
+    ///
+    /// Nothing is set aside when the message could be about any of
+    /// those turns, or when one of their tools is still on offer.
+    /// Pinned tools don't count: they are part of every turn.
+    func settingToolTurnsAside(in messages: [Message], selected: [AnyTool]) -> [Message] {
+        guard self.leavesTaskOnNewTopic, let latest = messages.lastIndex(where: { $0.role == .user }) else {
+            return messages
+        }
+        let toolTurns = ConversationTurns.turns(in: messages).filter { turn in
+            (turn.first ?? latest) < latest && turn.contains { index in
+                messages[index].toolCalls.contains { !self.pinnedToolNames.contains($0.name) }
+            }
+        }
+        let indices = Set(toolTurns.joined())
+        let called = Set(indices.flatMap { messages[$0].toolCalls.map(\.name) }).subtracting(self.pinnedToolNames)
+        let said = indices.sorted().map { messages[$0] }.filter { $0.role != .tool }
+        guard !indices.isEmpty, !selected.contains(where: { called.contains($0.name) }),
+              !FollowUpCheck.couldFollowUp(messages[latest].textContent, task: said) else {
+            return messages
+        }
+        return messages.enumerated().filter { !indices.contains($0.offset) }.map(\.element)
     }
 }
 

@@ -110,12 +110,14 @@ public struct TurnExpectation: Sendable {
         factsProposed: [String] = [],
         recalled: [String] = [],
         notRecalled: [String] = [],
-        toolsOffered: [String] = []
+        toolsOffered: [String] = [],
+        toolsNotOffered: [String] = []
     ) {
         self.factsProposed = factsProposed
         self.recalled = recalled
         self.notRecalled = notRecalled
         self.toolsOffered = toolsOffered
+        self.toolsNotOffered = toolsNotOffered
     }
 
     // MARK: Public
@@ -128,10 +130,12 @@ public struct TurnExpectation: Sendable {
     public let notRecalled: [String]
     /// Each tool name must be offered on the turn's first model call.
     public let toolsOffered: [String]
+    /// None may be offered on the turn's first model call.
+    public let toolsNotOffered: [String]
 
     public var isEmpty: Bool {
         self.factsProposed.isEmpty && self.recalled.isEmpty
-            && self.notRecalled.isEmpty && self.toolsOffered.isEmpty
+            && self.notRecalled.isEmpty && self.toolsOffered.isEmpty && self.toolsNotOffered.isEmpty
     }
 }
 

@@ -211,6 +211,9 @@ public struct ReferenceStackConfiguration: Sendable {
     /// `DefaultContextAssembler(ranksToolsThatFit:)`: rank tools even
     /// when all of them fit (E1).
     public var ranksToolsThatFit = false
+    /// `DefaultContextAssembler(leavesTaskOnNewTopic:)`: a message that
+    /// stands on its own leaves the last task behind (T6).
+    public var leavesTaskOnNewTopic = true
     public var systemPrompt: String
     /// Guards the scripted model as `FoundationModelsProvider` guards
     /// the real one: a turn whose model call runs away is sent again,
@@ -437,6 +440,7 @@ public enum ReferenceStack {
                     pinnedToolNames: configuration.pinnedToolNames,
                     unrankedFillLimit: configuration.unrankedFillLimit,
                     ranksToolsThatFit: configuration.ranksToolsThatFit,
+                    leavesTaskOnNewTopic: configuration.leavesTaskOnNewTopic,
                     memoryMessagePrefix: Self.memoryPrefix,
                     onAllocation: { probe.recordAllocation($0) }
                 )

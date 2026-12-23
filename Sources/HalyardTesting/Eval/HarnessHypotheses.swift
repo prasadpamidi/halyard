@@ -274,6 +274,17 @@ public enum HarnessHypotheses {
         Self.expectationRate(traces, prefix: "tool not offered") { $0.toolsOffered.count }
     }
 
+    public static let newTopicLeavesToolsBehind = Hypothesis(
+        id: "T6",
+        layer: .tools,
+        claim: "After a server's tools were used, a message about something else is not offered them, and a follow-up still is.",
+        scripts: [ConversationFixtures.serverThenSmallTalk, ConversationFixtures.serverThenFollowUps]
+    ) { traces in
+        Self.expectationRate(traces, prefixes: ["offered but should not be", "tool not offered"]) {
+            $0.toolsNotOffered.count + $0.toolsOffered.count
+        }
+    }
+
     public static let toolCostFlat = Hypothesis(
         id: "T2",
         layer: .cost,
@@ -398,6 +409,7 @@ public enum HarnessHypotheses {
             offTopicRecallsNothing,
             onTopicRecallsFact,
             followUpKeepsTool,
+            newTopicLeavesToolsBehind,
             toolCostFlat,
             requestsFitBudget,
             oneHiddenCallPerTurn,
@@ -446,13 +458,22 @@ public enum HarnessHypotheses {
         prefix: String,
         count: (TurnExpectation) -> Int
     ) -> Assessment {
+        self.expectationRate(traces, prefixes: [prefix], count: count)
+    }
+
+    private static func expectationRate(
+        _ traces: [ConversationTrace],
+        prefixes: [String],
+        count: (TurnExpectation) -> Int
+    ) -> Assessment {
         let turns = traces.flatMap(\.turns)
         let total = traces.flatMap(\.script.turns).reduce(0) { $0 + count($1.expect) }
         guard total > 0 else {
             return Assessment(.inconclusive)
         }
         let failures = turns.flatMap { turn in
-            turn.expectationFailures.filter { $0.hasPrefix(prefix) }.map { "turn \(turn.index + 1): \($0)" }
+            turn.expectationFailures.filter { failure in prefixes.contains { failure.hasPrefix($0) } }
+                .map { "turn \(turn.index + 1): \($0)" }
         }
         let rate = Double(total - failures.count) / Double(total)
         return Assessment(

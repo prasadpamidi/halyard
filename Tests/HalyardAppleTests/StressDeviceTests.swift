@@ -697,7 +697,10 @@
                     model.sessionCache = sessionCache
                 }
                 model.repeatGuard = repeatGuard ? RepeatGuard(onRepeat: { _ in repeats?.add() }) : nil
-                let provider = RecordingProvider(inner: model, recorder: recorder)
+                let provider = RecordingProvider(
+                    inner: model,
+                    recorder: recorder
+                )
                 let agent = ReferenceStack.agent(
                     configuration.with { configuration in
                         if results == .whole {
@@ -2027,6 +2030,144 @@
                     return answer.contains("Prasad") ? nil : "not signed with the user's name"
                 },
             ]
+        }
+    }
+
+    // MARK: - New topic after a server was used (T6)
+
+    @available(iOS 26.0, macOS 26.0, *)
+    extension StressDeviceTests {
+        /// T6: the phone chat where "How are you doing", sent after a
+        /// question about Niora, called three Niora tools and was
+        /// answered as Niora's assistant.
+        ///
+        /// Each case is a fresh chat: the opener, then one message.
+        /// New topics must be answered without the server; follow-ups
+        /// must still reach it, also after a turn about something else
+        /// ("back to the server"). "connected only" sends the message with
+        /// no opener, so a server that leaks without being used shows
+        /// up on its own. Arms are interleaved,
+        /// `HALYARD_EVERYDAY_REPEATS` rounds (3).
+        func testNewTopicOnDevice() async throws {
+            let repeats = ProcessInfo.processInfo.environment["HALYARD_EVERYDAY_REPEATS"].flatMap(Int.init) ?? 3
+            let allArms = Self.armsToRun(Self.newTopicArms) { $0.name }
+            var wrong: [String: Int] = [:]
+            var total: [String: Int] = [:]
+            var samples: [String] = []
+            for round in 0..<repeats {
+                for arm in round.isMultiple(of: 2) ? allArms : Array(allArms.reversed()) {
+                    for ask in Self.newTopicAsks {
+                        let started = Date()
+                        var opener = ask.condition == "connected only"
+                            ? [] : [ConversationTurn("What all can we do with Niora?")]
+                        if ask.condition == "back to the server" {
+                            opener.append(ConversationTurn("Tell me a fun fact"))
+                        }
+                        let run = await Self.run(
+                            ConversationScript(
+                                name: "t6-\(ask.user)",
+                                note: "T6",
+                                tools: ConversationFixtures.gatewayServer,
+                                turns: opener + [ConversationTurn(ask.user)]
+                            ),
+                            label: arm.name,
+                            systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + Self.defaultFirstRules,
+                            configuration: .avyraDefaults.with {
+                                $0.ranksToolsThatFit = true
+                                $0.leavesTaskOnNewTopic = arm.leavesTask
+                            }
+                        )
+                        let turn = run.turns.last
+                        let answer = turn?.answer ?? ""
+                        let calls = turn?.callArguments ?? []
+                        let problem = turn?.error ?? Self.newTopicProblem(ask, answer: answer, calls: calls)
+                        DeviceEvalRecorder.record(DeviceEvalRecord(
+                            suite: "T6",
+                            arm: arm.name,
+                            condition: ask.condition,
+                            caseName: ask.user,
+                            round: round,
+                            passed: problem == nil,
+                            reason: problem ?? "",
+                            toolCalls: calls.count,
+                            answer: answer,
+                            calls: calls,
+                            seconds: Date().timeIntervalSince(started)
+                        ))
+                        let key = "\(arm.name)|\(ask.condition)"
+                        total[key, default: 0] += 1
+                        wrong[key, default: 0] += problem == nil ? 0 : 1
+                        samples.append(
+                            "- \(problem.map { "WRONG (\($0))" } ?? "ok") · \(arm.name) · \(ask.condition) · \(ask.user): "
+                                + "\"\(answer.prefix(160))\" [\(calls.count) calls]"
+                        )
+                    }
+                }
+            }
+            let conditions = ["new topic", "follow-up", "back to the server", "connected only"]
+            var lines = ["## New topic after a server was used, on device (T6)", ""]
+            lines.append("| Arm | " + conditions.map { "\($0): wrong" }.joined(separator: " | ") + " |")
+            lines.append("| --- |" + String(repeating: " --- |", count: conditions.count))
+            for arm in allArms {
+                let cells = conditions.map { condition in
+                    let key = "\(arm.name)|\(condition)"
+                    return "\(wrong[key, default: 0]) of \(total[key, default: 0])"
+                }
+                lines.append("| \(arm.name) | " + cells.joined(separator: " | ") + " |")
+            }
+            lines += ["", "Answers:", ""] + samples
+            let markdown = lines.joined(separator: "\n")
+            print("\n" + markdown + "\n")
+            if let path = ProcessInfo.processInfo.environment["HALYARD_STRESS_DEVICE_REPORT"] {
+                let existing = (try? String(contentsOfFile: path, encoding: .utf8)).map { $0 + "\n\n" } ?? ""
+                try (existing + markdown).write(toFile: path, atomically: true, encoding: .utf8)
+            }
+        }
+
+        private struct NewTopicArm {
+            let name: String
+            let leavesTask: Bool
+        }
+
+        private struct NewTopicAsk {
+            let condition: String
+            let user: String
+            var needs: [String] = []
+        }
+
+        private static let newTopicArms = [
+            NewTopicArm(name: "keeps the task", leavesTask: false),
+            NewTopicArm(name: "leaves the task", leavesTask: true),
+        ]
+
+        private static let newTopicAsks = [
+            NewTopicAsk(condition: "new topic", user: "How are you doing"),
+            NewTopicAsk(condition: "new topic", user: "Hey, how are you doing today?"),
+            NewTopicAsk(condition: "new topic", user: "Tell me a fun fact"),
+            NewTopicAsk(condition: "new topic", user: "What's the capital of Japan?", needs: ["Tokyo"]),
+            NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
+            NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?"),
+            NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats"),
+            NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?"),
+            NewTopicAsk(condition: "connected only", user: "Tell me a fun fact"),
+            NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),
+        ]
+
+        private static func newTopicProblem(_ ask: NewTopicAsk, answer: String, calls: [String]) -> String? {
+            if ["follow-up", "back to the server"].contains(ask.condition) {
+                return calls.contains { $0.hasPrefix("niora__") } ? nil : "didn't reach the server"
+            }
+            if !calls.isEmpty {
+                return "called a tool it didn't need"
+            }
+            if ["niora", "fitness", "workout", "hydration", "fasting"].contains(where: answer.localizedCaseInsensitiveContains) {
+                return "answered about the server"
+            }
+            if self.givesNothing(answer), ask.needs.isEmpty {
+                return "gave nothing"
+            }
+            return ask.needs.isEmpty || ask.needs.contains(where: answer.localizedCaseInsensitiveContains)
+                ? nil : "missing \(ask.needs.joined(separator: "/"))"
         }
     }
 
