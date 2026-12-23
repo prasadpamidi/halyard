@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-23
+
 ### Added
 
 - `TopicRouter`, and `DefaultContextAssembler(topicRouter:)`: decides whether a message still belongs to the MCP server used before it (T6). `FoundationModelsTopicRouter` in `HalyardApple` asks Apple's on-device model, in a session of its own, for one of six kinds, so it works in any language the model knows and with typos. On 132 labelled messages to servers it was never tuned on it was wrong 0 times and the word rules 32 times; on the other 531, 14 and 127. It runs at most once a turn, only when a tool was called in the last three turns and the message matches none of its tools, and takes about 1.5 seconds then; thanks, small talk and questions a recalled fact answers are settled without it (`TopicRequest.settledByWords`). **Hosts have to pass it**; without one, or when it doesn't answer within three seconds or the turn allows no hidden calls, the word rules decide as before. `ContextAllocation.topicDecision` shows what it decided.
