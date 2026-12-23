@@ -1,6 +1,7 @@
 #if HALYARD_MLX
     import CoreImage
     import Foundation
+
     // The provider streaming + tool-bridging logic legitimately runs a bit
     // long here; the struct body is already exempt from `type_body_length`
     // below, and splitting the file would just scatter one cohesive unit.

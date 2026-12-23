@@ -34,16 +34,16 @@ struct RunawayGuardTests {
     @Test("a silent attempt whose stream ignores cancellation is left behind, not waited out")
     func abandonsStreamThatIgnoresCancellation() async throws {
         let attempts = AttemptLog()
-        let runawayGuard = RunawayGuard(silenceLimit: .milliseconds(50))
+        let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
         let clock = ContinuousClock()
         let started = clock.now
         let stream = runawayGuard.stream { _, _ in
             attempts.add("attempt")
             if attempts.count == 1 {
-                // Prefill that ignores cancellation for 5 s, then a
+                // Prefill that ignores cancellation for 60 s, then a
                 // reply that must never show.
                 return AsyncThrowingStream(unfolding: {
-                    await Task.detached { try? await Task.sleep(for: .seconds(5)) }.value
+                    await Task.detached { try? await Task.sleep(for: .seconds(60)) }.value
                     return ProviderEvent.textDelta("late")
                 })
             }
@@ -52,13 +52,13 @@ struct RunawayGuardTests {
         let (text, error) = await Self.drain(stream)
         #expect(error == nil)
         #expect(text == "ok")
-        #expect(clock.now - started < .seconds(4))
+        #expect(clock.now - started < .seconds(30))
     }
 
     @Test("every attempt is reported: how it ended and when it first showed progress")
     func reportsAttempts() async throws {
         let reports = ReportLog()
-        let runawayGuard = RunawayGuard(silenceLimit: .milliseconds(50), report: { reports.add($0) })
+        let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit, report: { reports.add($0) })
         let attempts = AttemptLog()
         let stream = runawayGuard.stream { _, _ in
             attempts.add("attempt")
@@ -70,7 +70,7 @@ struct RunawayGuardTests {
         let outcomes = reports.entries.map(\.outcome)
         #expect(outcomes == [.stopped(.silentBeforeProgress), .stopped(.overflowBeforeProgress), .committed(by: "text")])
         #expect(reports.entries.map(\.attempt) == [.withTools(retry: 0), .withTools(retry: 1), .withoutTools(compacted: true)])
-        #expect(reports.entries[0].elapsed >= .milliseconds(50))
+        #expect(reports.entries[0].elapsed >= Self.silenceLimit)
         #expect(reports.entries[2].firstProgress != nil)
     }
 
@@ -78,10 +78,7 @@ struct RunawayGuardTests {
     func stallAfterToolAnswersFromResults() async throws {
         let attempts = AttemptLog()
         let retries = AttemptLog()
-        // Long enough that the scripted stream's first event arrives
-        // within it even when the test runner is saturated; the stall
-        // after the tool still trips it.
-        let runawayGuard = RunawayGuard(silenceLimit: .milliseconds(400))
+        let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
         let stream = runawayGuard.stream(
             onRetry: { retries.add($0.reason.rawValue) },
             attempt: { attempt, _ in
@@ -328,7 +325,7 @@ struct RunawayGuardTests {
     func silenceRetries() async throws {
         let attempts = AttemptLog()
         let retries = AttemptLog()
-        let runawayGuard = RunawayGuard(silenceLimit: .milliseconds(50))
+        let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
         let started = ContinuousClock.now
         let stream = runawayGuard.stream(
             onRetry: { retries.add($0.reason.rawValue) },
@@ -341,7 +338,7 @@ struct RunawayGuardTests {
         #expect(error == nil)
         #expect(text == "back")
         #expect(retries.entries == ["silentBeforeProgress"])
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(ContinuousClock.now - started < .seconds(30))
     }
 
     @Test("after the retries, the last attempt offers no tools")
@@ -376,14 +373,14 @@ struct RunawayGuardTests {
     @Test("a tool call is progress: a slow tool is not cut short")
     func markedProgressHolds() async throws {
         let attempts = AttemptLog()
-        let runawayGuard = RunawayGuard(silenceLimit: .milliseconds(50))
+        let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
         let stream = runawayGuard.stream { _, progress in
             attempts.add("attempt")
             return AsyncThrowingStream { continuation in
                 let task = Task {
                     continuation.yield(.messageStart(messageId: "m"))
                     progress.mark()
-                    try? await Task.sleep(for: .milliseconds(300))
+                    try? await Task.sleep(for: Self.silenceLimit + .seconds(2))
                     progress.markFinished()
                     continuation.yield(.textDelta("done"))
                     continuation.finish()
@@ -439,6 +436,10 @@ struct RunawayGuardTests {
     }
 
     // MARK: Private
+
+    /// Long enough that a scripted stream's events arrive within it on a
+    /// saturated CI runner, where they have taken over a second.
+    private static let silenceLimit: Duration = .seconds(5)
 
     private static let overflowError = AgentError.providerRejected(ProviderFailure(
         kind: .contextWindowExceeded,

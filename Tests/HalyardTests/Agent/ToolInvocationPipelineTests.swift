@@ -59,12 +59,13 @@ struct ToolInvocationPipelineTests {
         let started = ContinuousClock.now
         let invocation = await pipeline.invoke(Self.call("hub__sync")) {
             // A wait that never checks for cancellation.
-            await Self.ignoringCancellation(for: 2)
+            await Self.ignoringCancellation(for: 30)
             return .text("late")
         }
         let elapsed = ContinuousClock.now - started
 
-        #expect(elapsed < .seconds(1), "Returned after \(elapsed)")
+        // Well under the tool's 30 s, with room for a slow CI simulator.
+        #expect(elapsed < .seconds(10), "Returned after \(elapsed)")
         #expect(invocation.result.isError)
         #expect(invocation.text.contains(ToolFailure.guidance))
         #expect(invocation.text.contains("timeout"))
