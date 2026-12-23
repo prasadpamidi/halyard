@@ -3,7 +3,7 @@
     import Foundation
     import FoundationModels
     import Halyard
-    import HalyardApple
+    @testable import HalyardApple
     import HalyardTesting
     import XCTest
 
@@ -11,10 +11,10 @@
 
     /// Scores the ways to decide whether a message still belongs to the
     /// server used before it (T6) on `evals/topic-routing.json`: the word
-    /// rules, and Apple's on-device model answering one closed question.
-    /// Also writes Apple's sentence-embedding similarities for the same
-    /// messages, so a cut-off for matching by meaning can be chosen on the
-    /// "dev" half and checked on the held-out half.
+    /// rules, and Apple's on-device model answering a closed question in
+    /// several wordings. Sentence-embedding similarity was measured too and
+    /// dropped: it ranked a follow-up above a new topic little better than
+    /// chance (0.44 to 0.59 for each signal).
     ///
     /// Mac only: `HALYARD_STRESS_DEVICE_REPORT=<path> bundle exec fastlane
     /// harness_stress deterministic:false suite:TopicRoutingDeviceTests`.
@@ -32,70 +32,72 @@
 
         func testRoutersOnDevice() async throws {
             try XCTSkipUnless(SystemLanguageModel.default.isAvailable, "Requires an available on-device model")
-            let contexts = try TopicRoutingEval.load(from: Self.dataset)
+            // Variants are compared on "dev" alone. The held-out servers are
+            // scored once a variant has been picked.
+            let contexts = try TopicRoutingEval.load(from: Self.dataset).filter { $0.split == "dev" }
             var outcomes = await TopicRoutingEval.run(RuleTopicRouter(), name: "word rules", on: contexts)
-            outcomes += await TopicRoutingEval.run(
-                FoundationModelsTopicRouter(prompt: .needs), name: "model: what it needs", on: contexts
-            )
-            outcomes += await TopicRoutingEval.run(
-                FoundationModelsTopicRouter(prompt: .standsAlone), name: "model: stands alone", on: contexts
-            )
+            for (name, prompt) in Self.variants {
+                outcomes += await TopicRoutingEval.run(
+                    FoundationModelsTopicRouter(prompt: prompt), name: name, on: contexts
+                )
+            }
             let report = "## Topic routing on device (T6)\n\n" + TopicRoutingEval.report(outcomes)
             print("\n" + report + "\n")
             try Self.write(report, records: outcomes, suffix: "decisions")
         }
 
-        func testSimilaritiesOnDevice() async throws {
-            let embedder = try XCTUnwrap(NLContextualEmbedder(), "Apple ships no contextual embedding for English here")
-            try await embedder.prepare()
-            var rows: [Similarity] = []
-            for context in try TopicRoutingEval.load(from: Self.dataset) {
-                let texts = [context.user, context.assistant]
-                    + context.tools.sorted { $0.key < $1.key }.map { "\(context.server): \($0.value)" }
-                let server = try await embedder.embed(texts)
-                let facts = try await embedder.embed(context.facts)
-                for item in context.cases {
-                    let message = try await embedder.embed(item.text)
-                    rows.append(Similarity(
-                        context: context.id,
-                        split: context.split,
-                        kind: item.kind,
-                        label: item.label,
-                        text: item.text,
-                        user: Self.cosine(message, server[0]),
-                        assistant: Self.cosine(message, server[1]),
-                        tools: server.dropFirst(2).map { Self.cosine(message, $0) }.max() ?? 0,
-                        facts: facts.map { Self.cosine(message, $0) }.max() ?? 0
-                    ))
-                }
-            }
-            try Self.write(nil, records: rows, suffix: "similarities")
-        }
-
         // MARK: Private
 
-        private struct Similarity: Encodable {
-            let context: String
-            let split: String
-            let kind: String
-            let label: String
-            let text: String
-            let user: Double
-            let assistant: Double
-            let tools: Double
-            let facts: Double
-        }
+        private typealias Prompt = FoundationModelsTopicRouter.Prompt
+
+        /// Finer answers than `needs`: chat and writing each get a name of
+        /// their own, so neither has to be filed under "service".
+        private static let kinds = """
+        You sort messages in a chat app. The user just used a connected service. Pick the kind of their \
+        new message. It may be in any language or misspelled.
+        personal_fact: a question about the user that a known fact answers, such as their name, home, job \
+        or family.
+        small_talk: a greeting, thanks, goodbye, or a remark to the assistant.
+        general_knowledge: a question about the world that has the same answer for everyone.
+        writing_or_ideas: asks for a text, joke, recipe, plan or ideas unrelated to the service.
+        service_data: asks for or changes something the service holds for this user.
+        follow_up: only makes sense after the last exchange, such as a short reply, a correction or \
+        "and the other one?".
+        """
+
+        private static let examples = """
+
+
+        Examples, after a question to a library service about a borrowed book:
+        "when is it due" is follow_up. "the blue one" is follow_up. "did I pay the fine" is service_data. \
+        "renew everything" is service_data. "what's my job" is personal_fact. "cheers mate" is small_talk. \
+        "how old is the sun" is general_knowledge. "who wrote that song about rain" is general_knowledge. \
+        "write a poem about trains" is writing_or_ideas.
+        """
+
+        private static let kindChoices: [(answer: String, decision: TopicDecision)] = [
+            ("personal_fact", .newTopic), ("small_talk", .newTopic), ("general_knowledge", .newTopic),
+            ("writing_or_ideas", .newTopic), ("service_data", .continuesTask), ("follow_up", .continuesTask),
+        ]
+
+        private static let variants: [(String, Prompt)] = [
+            ("needs", .needs),
+            ("needs, facts first", Prompt(
+                instructions: Prompt.needs.instructions, choices: Prompt.needs.choices, checksFactsFirst: true
+            )),
+            ("kinds", Prompt(instructions: Self.kinds, choices: Self.kindChoices)),
+            ("kinds, examples", Prompt(instructions: Self.kinds + Self.examples, choices: Self.kindChoices)),
+            ("kinds, examples, facts first", Prompt(
+                instructions: Self.kinds + Self.examples, choices: Self.kindChoices, checksFactsFirst: true
+            )),
+            ("kinds, examples, says what first", Prompt(
+                instructions: Self.kinds + Self.examples, choices: Self.kindChoices, saysWhatFirst: true
+            )),
+        ]
 
         private static let dataset = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("evals/topic-routing.json")
-
-        private static func cosine(_ lhs: [Float], _ rhs: [Float]) -> Double {
-            let dot = zip(lhs, rhs).reduce(0) { $0 + Double($1.0) * Double($1.1) }
-            let size = { (vector: [Float]) in vector.reduce(0) { $0 + Double($1) * Double($1) }.squareRoot() }
-            let scale = size(lhs) * size(rhs)
-            return scale > 0 ? dot / scale : 0
-        }
 
         private static func write(_ report: String?, records: [some Encodable], suffix: String) throws {
             guard let path = ProcessInfo.processInfo.environment["HALYARD_STRESS_DEVICE_REPORT"] else {

@@ -41,26 +41,19 @@
                 fact: one of the known facts about the user already answers it.
                 general: anything else, such as general knowledge, writing, jokes, greetings or thanks.
                 """,
-                choices: ["service": .continuesTask, "fact": .newTopic, "general": .newTopic]
-            )
-
-            /// Asks only whether the message can be answered without it.
-            public static let standsAlone = Self(
-                instructions: """
-                The user just used a connected service in a chat app. Read their new message. Could a \
-                person who has never seen the service or the last exchange, but knows the facts about the \
-                user, understand and answer the new message fully?
-                yes: general knowledge, writing, jokes, greetings, thanks, or a question the facts answer.
-                no: it asks for the user's data in the service, asks to change something there, or only \
-                makes sense after the last exchange.
-                """,
-                choices: ["yes": .newTopic, "no": .continuesTask]
+                choices: [("fact", .newTopic), ("general", .newTopic), ("service", .continuesTask)]
             )
 
             // MARK: Internal
 
             let instructions: String
-            let choices: [String: TopicDecision]
+            /// The answers to pick from, in the order the model sees them.
+            let choices: [(answer: String, decision: TopicDecision)]
+            /// Has the model say what the message asks for before it picks.
+            var saysWhatFirst = false
+            /// First asks, without mentioning the service, whether a known
+            /// fact answers the message, and leaves the service if so.
+            var checksFactsFirst = false
         }
 
         public func route(_ request: TopicRequest) async -> TopicDecision? {
@@ -68,14 +61,23 @@
                 return nil
             }
             do {
-                let answer = DynamicGenerationSchema(name: "Answer", anyOf: self.prompt.choices.keys.sorted())
-                let session = LanguageModelSession(instructions: self.prompt.instructions)
-                let response = try await session.respond(
-                    to: Self.question(for: request),
-                    schema: GenerationSchema(root: answer, dependencies: []),
-                    options: FoundationModels.GenerationOptions(sampling: .greedy)
+                if self.prompt.checksFactsFirst, !request.knownFacts.isEmpty {
+                    let answer = try await Self.pick(
+                        from: ["yes", "no"],
+                        instructions: Self.factInstructions,
+                        question: Self.factQuestion(for: request)
+                    )
+                    if answer == "yes" {
+                        return .newTopic
+                    }
+                }
+                let answer = try await Self.pick(
+                    from: self.prompt.choices.map(\.answer),
+                    instructions: self.prompt.instructions,
+                    question: Self.question(for: request),
+                    saysWhatFirst: self.prompt.saysWhatFirst
                 )
-                return try self.prompt.choices[response.content.value(String.self)]
+                return self.prompt.choices.first { $0.answer == answer }?.decision
             } catch {
                 topicLogger.notice("topic routing failed: \(error)")
                 return nil
@@ -100,9 +102,50 @@
             ].joined(separator: "\n\n")
         }
 
+        static func factQuestion(for request: TopicRequest) -> String {
+            let facts = request.knownFacts.prefix(8).map { "- \($0.prefix(160))" }
+            return "Facts about the user:\n" + facts.joined(separator: "\n")
+                + "\n\nMessage:\n" + request.message.prefix(600)
+        }
+
         // MARK: Private
 
+        private static let factInstructions = """
+        You get facts about a user and a message they wrote. Is the message a question about the user \
+        that one of the facts answers? It may be in any language or misspelled.
+        yes: a fact gives the answer.
+        no: no fact gives the answer, or it isn't a question about the user.
+        """
+
         private let prompt: Prompt
+
+        /// One answer out of `answers`, from a session of its own.
+        private static func pick(
+            from answers: [String],
+            instructions: String,
+            question: String,
+            saysWhatFirst: Bool = false
+        ) async throws -> String {
+            let choice = DynamicGenerationSchema(name: "Answer", anyOf: answers)
+            let session = LanguageModelSession(instructions: instructions)
+            let options = FoundationModels.GenerationOptions(sampling: .greedy)
+            guard saysWhatFirst else {
+                let schema = try GenerationSchema(root: choice, dependencies: [])
+                return try await session.respond(to: question, schema: schema, options: options)
+                    .content.value(String.self)
+            }
+            let root = DynamicGenerationSchema(name: "Routing", properties: [
+                DynamicGenerationSchema.Property(
+                    name: "asksFor",
+                    description: "What the new message asks for, in under eight words",
+                    schema: DynamicGenerationSchema(type: String.self)
+                ),
+                DynamicGenerationSchema.Property(name: "answer", schema: choice),
+            ])
+            let schema = try GenerationSchema(root: root, dependencies: [])
+            return try await session.respond(to: question, schema: schema, options: options)
+                .content.value(String.self, forProperty: "answer")
+        }
     }
 
 #endif
