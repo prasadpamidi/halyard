@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Added
 
 - `HalyardTools`: `ChartIntent` and `VegaLiteCompiler` turn a small typed chart request plus a tool result's rows into a Vega-Lite spec, so a model picks the chart and fields but never writes the numbers. `TabularExtraction` finds the rows in a tool result, including JSON sent as text by an MCP server or in an HTTP body.
