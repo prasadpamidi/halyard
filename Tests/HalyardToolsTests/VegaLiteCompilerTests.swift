@@ -152,6 +152,35 @@ final class VegaLiteCompilerTests: XCTestCase {
         XCTAssertEqual(Self.channel("y", in: spec)?["title"], .string("temp.max[c]"))
     }
 
+    /// Apple's model fills the optional series with the x field.
+    func testSeriesThatSplitsNothingIsIgnored() throws {
+        for series in ["date", "value"] {
+            let spec = try VegaLiteCompiler.compile(
+                ChartIntent(kind: .line, dataRef: "r1", x: "date", y: "value", series: series),
+                rows: Self.rows
+            )
+            XCTAssertNil(Self.channel("color", in: spec))
+        }
+        let unique = try VegaLiteCompiler.compile(
+            ChartIntent(kind: .line, dataRef: "r1", x: "x", y: "y", series: "id"),
+            rows: (1...3).map { ["x": .integer($0), "y": .integer($0), "id": .string("row \($0)")] }
+        )
+        XCTAssertNil(Self.channel("color", in: unique))
+    }
+
+    /// Lines fit the data. Bars and areas are read by length.
+    func testOnlyLengthMarksStartAtZero() throws {
+        let fitted = JSONValue.object(["zero": .bool(false)])
+        for kind in [ChartKind.line, .scatter, .bar, .area] {
+            let expected = kind == .line || kind == .scatter ? fitted : JSONValue?.none
+            let spec = try VegaLiteCompiler.compile(
+                ChartIntent(kind: kind, dataRef: "r1", x: "date", y: "value"),
+                rows: Self.rows
+            )
+            XCTAssertEqual(Self.channel("y", in: spec)?["scale"], expected, kind.rawValue)
+        }
+    }
+
     // MARK: Private
 
     private static let rows: [[String: JSONValue]] = [

@@ -135,11 +135,17 @@ public enum VegaLiteCompiler {
             }
         }
 
+        let series = Self.usefulSeries(of: intent, in: rows)
+        // A line or a scatter shows change, and an axis from zero hides
+        // it: a week of weights near 80 kg is a flat line. Bars and
+        // areas are read by their length, so theirs starts at zero.
+        let fitsX = intent.kind != .bar
+        let fitsY = intent.kind == .line || intent.kind == .scatter
         var encoding: [String: JSONValue] = [
-            "x": Self.field(intent.x, in: rows),
-            "y": Self.field(intent.y, in: rows),
+            "x": Self.axis(intent.x, fitsData: fitsX, in: rows),
+            "y": Self.axis(intent.y, fitsData: fitsY, in: rows),
         ]
-        if let series = intent.series {
+        if let series {
             encoding["color"] = Self.field(series, as: .nominal, in: rows)
         }
 
@@ -155,7 +161,7 @@ public enum VegaLiteCompiler {
         // cannot interrogate is a picture, and `tooltip: true` is the
         // whole cost of not shipping one.
         encoding["tooltip"] = .array(
-            ([intent.x, intent.y] + (intent.series.map { [$0] } ?? [])).map { name in
+            ([intent.x, intent.y] + (series.map { [$0] } ?? [])).map { name in
                 Self.field(name, in: rows)
             }
         )
@@ -180,6 +186,34 @@ public enum VegaLiteCompiler {
 
     // MARK: Private
 
+    /// The series field, unless it can't split anything.
+    ///
+    /// A small model fills in the optional field anyway, usually with
+    /// the x axis again. Every point is then a series of its own: no
+    /// line, and a legend with an entry per row.
+    private static func usefulSeries(of intent: ChartIntent, in rows: [[String: JSONValue]]) -> String? {
+        guard let series = intent.series, series != intent.x, series != intent.y else {
+            return nil
+        }
+        if intent.kind == .line || intent.kind == .area {
+            let values = rows.compactMap { $0[series] }
+            guard values.count == 1 || Set(values).count < values.count else {
+                return nil
+            }
+        }
+        return series
+    }
+
+    private static func axis(_ name: String, fitsData: Bool, in rows: [[String: JSONValue]]) -> JSONValue {
+        let field = Self.field(name, in: rows)
+        guard fitsData, case var .object(definition) = field,
+              definition["type"] == .string(ChartDataType.quantitative.rawValue) else {
+            return field
+        }
+        definition["scale"] = .object(["zero": .bool(false)])
+        return .object(definition)
+    }
+
     private static func field(
         _ name: String,
         as forced: ChartDataType? = nil,
@@ -189,7 +223,8 @@ public enum VegaLiteCompiler {
         var definition: [String: JSONValue] = [
             "field": .string(Self.escaped(name)),
             "type": .string(type.rawValue),
-            "title": .string(name),
+            // What people read: "heart rate", not "heart_rate".
+            "title": .string(name.replacingOccurrences(of: "_", with: " ")),
         ]
         // JavaScript reads "2026-01-02" as midnight UTC and Vega draws
         // it in local time, so west of Greenwich every day would be
