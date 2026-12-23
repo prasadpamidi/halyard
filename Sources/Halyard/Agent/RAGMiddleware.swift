@@ -80,7 +80,10 @@ public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
         let context = matches
             .map { "- \($0.item.content)" }
             .joined(separator: "\n")
-        let memoryMessage = Message.system("\(self.instructionPrefix)\n\(context)")
+        let memoryMessage = Message.system(
+            "\(self.instructionPrefix)\n\(context)",
+            metadata: [Self.recalledFactsKey: .array(matches.map { .string($0.item.content) })]
+        )
 
         var newState = state
         // Drop the blocks this middleware wrote on earlier turns.
@@ -104,7 +107,36 @@ public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
         return newState
     }
 
+    // MARK: Internal
+
+    /// The facts recalled for the latest user message.
+    ///
+    /// Read only from the system messages right before it: a block from
+    /// an earlier turn stays in the thread when a later one recalls
+    /// nothing.
+    static func recalledFacts(in messages: [Message]) -> [String] {
+        guard let latest = lastUserMessageIndex(in: messages) else {
+            return []
+        }
+        return messages[..<latest].reversed().prefix { $0.role == .system }.flatMap { message -> [String] in
+            guard case let .array(facts)? = message.metadata[Self.recalledFactsKey] else {
+                return []
+            }
+            return facts.compactMap { fact in
+                if case let .string(text) = fact {
+                    text
+                } else {
+                    nil
+                }
+            }
+        }
+    }
+
     // MARK: Private
+
+    /// Marks the block this middleware wrote, so the context assembler
+    /// can tell what is known about the user from other instructions.
+    private static let recalledFactsKey = "halyard.recalled_facts"
 
     private let memoryStore: any MemoryStore
     private let namespace: [String]

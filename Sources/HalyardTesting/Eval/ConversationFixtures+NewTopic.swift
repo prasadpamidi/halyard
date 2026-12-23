@@ -43,6 +43,26 @@ extension ConversationFixtures {
         ]
     )
 
+    /// A later phone chat: the server, then a question about the user
+    /// that a stored fact answers. "I" alone kept the server's tools, and
+    /// the model asked it for a location lookup that doesn't exist. The
+    /// facts are in the first person so the lexical embedder recalls them.
+    public static let serverThenKnownFacts = ConversationScript(
+        name: "server-then-known-facts",
+        note: "A question a recalled fact answers leaves the server; one it doesn't answer still reaches it.",
+        tools: Self.otherTools + Self.gatewayServer,
+        seedMemories: ["I live in Oslo", "My name is Sam"],
+        turns: [
+            Self.gatewayOpener,
+            ConversationTurn("Where do I live?", expect: Self.noGateway),
+            Self.gatewayOpener,
+            ConversationTurn("What's my name?", expect: Self.noGateway),
+            Self.gatewayOpener,
+            ConversationTurn("Did I hit my goal yesterday?", expect: Self.keepsGateway),
+            ConversationTurn("How did I sleep?", expect: Self.keepsGateway),
+        ]
+    )
+
     /// Five tools that stand in front of a whole server, as Niora's do:
     /// their names share a family and their descriptions name no topic.
     public static let gatewayServer: [ScriptedTool] = [

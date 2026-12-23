@@ -564,6 +564,8 @@
             let expect: TurnExpectation
             /// How each model attempt ended, per `RunawayGuard` (S15b).
             let attempts: [String]
+            /// What the turn's last model call was sent.
+            let request: String
         }
 
         private struct DeviceRun {
@@ -659,6 +661,9 @@
                 embedder: embedder,
                 store: InMemoryVectorStore(dimensions: embedder.dimensions)
             )
+            for fact in script.seedMemories {
+                _ = try? await memory.remember(MemoryItem(content: fact), namespace: ["user"])
+            }
             let probe = ConversationProbe()
             let scriptTools = script.tools.map(\.anyTool)
             let reader = registerFoundationModelsTool(FoundationModelsToolResultReader())
@@ -768,7 +773,8 @@
                 callArguments: recorder.invocations.isEmpty ? calls : recorder.invocations,
                 thermal: Self.thermalState(),
                 expect: turn.expect,
-                attempts: recorder.attempts
+                attempts: recorder.attempts,
+                request: recorder.lastRequest
             )
         }
 
@@ -1026,6 +1032,13 @@
             return self.shape
         }
 
+        /// Every message of the last request, one after the other.
+        var lastRequest: String {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            return self.request
+        }
+
         /// Attempts recorded since the turn's agent was built.
         var attempts: [String] {
             self.lock.lock()
@@ -1071,12 +1084,14 @@
             self.lock.lock()
             defer { self.lock.unlock() }
             self.shape = roles.joined(separator: " → ") + " (\(messages.count) messages, \(characters) characters)"
+            self.request = zip(roles, messages).map { "[\($0)] \($1.textContent)" }.joined(separator: "\n")
         }
 
         // MARK: Private
 
         private let lock = NSLock()
         private var shape: String?
+        private var request = ""
         private var attemptNotes: [String] = []
         private var invocationNotes: [String] = []
 
@@ -2044,21 +2059,26 @@
         /// Each case is a fresh chat: the opener, then one message.
         /// New topics must be answered without the server; follow-ups
         /// must still reach it, also after a turn about something else
-        /// ("back to the server"). "connected only" sends the message with
+        /// ("back to the server"). "known fact" asks something a recalled
+        /// fact answers ("Where do I live"), which a phone sent to Niora.
+        /// "routed" is the arm that ships: Apple's model decides which it
+        /// is, not the word rules. "connected only" sends the message with
         /// no opener, so a server that leaks without being used shows
-        /// up on its own. Arms are interleaved,
+        /// up on its own, and "known fact, no server" does the same for
+        /// those questions. Each record keeps the request the model got,
+        /// and its time is the last message's alone. Arms are interleaved,
         /// `HALYARD_EVERYDAY_REPEATS` rounds (3).
         func testNewTopicOnDevice() async throws {
             let repeats = ProcessInfo.processInfo.environment["HALYARD_EVERYDAY_REPEATS"].flatMap(Int.init) ?? 3
             let allArms = Self.armsToRun(Self.newTopicArms) { $0.name }
+            let asks = Self.named("HALYARD_EVERYDAY_CONDITIONS", in: Self.newTopicAsks) { $0.condition }
             var wrong: [String: Int] = [:]
             var total: [String: Int] = [:]
             var samples: [String] = []
             for round in 0..<repeats {
                 for arm in round.isMultiple(of: 2) ? allArms : Array(allArms.reversed()) {
-                    for ask in Self.newTopicAsks {
-                        let started = Date()
-                        var opener = ask.condition == "connected only"
+                    for ask in asks {
+                        var opener = ["connected only", "known fact, no server"].contains(ask.condition)
                             ? [] : [ConversationTurn("What all can we do with Niora?")]
                         if ask.condition == "back to the server" {
                             opener.append(ConversationTurn("Tell me a fun fact"))
@@ -2068,6 +2088,7 @@
                                 name: "t6-\(ask.user)",
                                 note: "T6",
                                 tools: ConversationFixtures.gatewayServer,
+                                seedMemories: ask.facts,
                                 turns: opener + [ConversationTurn(ask.user)]
                             ),
                             label: arm.name,
@@ -2075,6 +2096,7 @@
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
                                 $0.leavesTaskOnNewTopic = arm.leavesTask
+                                $0.topicRouter = arm.router
                             }
                         )
                         let turn = run.turns.last
@@ -2092,7 +2114,8 @@
                             toolCalls: calls.count,
                             answer: answer,
                             calls: calls,
-                            seconds: Date().timeIntervalSince(started)
+                            seconds: (turn?.milliseconds ?? 0) / 1000,
+                            request: turn?.request
                         ))
                         let key = "\(arm.name)|\(ask.condition)"
                         total[key, default: 0] += 1
@@ -2104,7 +2127,9 @@
                     }
                 }
             }
-            let conditions = ["new topic", "follow-up", "back to the server", "connected only"]
+            let conditions = [
+                "new topic", "known fact", "follow-up", "back to the server", "connected only", "known fact, no server",
+            ]
             var lines = ["## New topic after a server was used, on device (T6)", ""]
             lines.append("| Arm | " + conditions.map { "\($0): wrong" }.joined(separator: " | ") + " |")
             lines.append("| --- |" + String(repeating: " --- |", count: conditions.count))
@@ -2127,17 +2152,22 @@
         private struct NewTopicArm {
             let name: String
             let leavesTask: Bool
+            var router: (any TopicRouter)?
         }
 
         private struct NewTopicAsk {
             let condition: String
             let user: String
             var needs: [String] = []
+            var facts: [String] = []
         }
+
+        private static let newTopicFacts = ["The user's name is Sam", "The user lives in Oslo"]
 
         private static let newTopicArms = [
             NewTopicArm(name: "keeps the task", leavesTask: false),
             NewTopicArm(name: "leaves the task", leavesTask: true),
+            NewTopicArm(name: "leaves the task, routed", leavesTask: true, router: FoundationModelsTopicRouter()),
         ]
 
         private static let newTopicAsks = [
@@ -2148,6 +2178,16 @@
             NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
             NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats"),
+            NewTopicAsk(condition: "follow-up", user: "Did I hit my step goal yesterday?", facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "Where do I live?", needs: ["Oslo"], facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts),
+            NewTopicAsk(condition: "known fact", user: "What's my name?", needs: ["Sam"], facts: newTopicFacts),
+            NewTopicAsk(
+                condition: "known fact, no server", user: "Where do I live?", needs: ["Oslo"], facts: newTopicFacts
+            ),
+            NewTopicAsk(
+                condition: "known fact, no server", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts
+            ),
             NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "connected only", user: "Tell me a fun fact"),
             NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),

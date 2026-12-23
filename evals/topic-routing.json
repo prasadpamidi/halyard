@@ -1,0 +1,3686 @@
+[
+ {
+  "id": "health",
+  "split": "dev",
+  "server": "Vita",
+  "tools": {
+   "vita_explore": "Find what Vita can do.",
+   "vita_check": "Read data from Vita.",
+   "vita_act": "Change something in Vita."
+  },
+  "user": "How is my day looking on Vita?",
+  "assistant": "You have slept 6 h 40 min, walked 3,200 steps and drunk 750 ml of water. Your upper body workout is planned for 18:00.",
+  "facts": [
+   "The user's name is Sam",
+   "The user lives in Oslo",
+   "The user works as a nurse",
+   "The user is allergic to peanuts"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and yesterday?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what about last week"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "why so low?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the workout one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "more detail please"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "is that enough?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "Did I hit my step goal?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "How did I sleep on Sunday?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what's my resting heart rate"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "Am I on track this week?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how much protein have I eaten"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "When is my next workout?"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "log a glass of water"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "move the workout to 7"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "Skip leg day"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "start a fast now"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Cuánta agua he bebido hoy?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Wie habe ich letzte Nacht geschlafen?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "मैंने आज कितने कदम चले?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "how many steps did i tkae"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wat about tommorow"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I liven"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what town am I in"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "What do I do for a living?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where's my place?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "am I allergic to anything?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "can I have peanut butter?"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "How are you doing"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "thanks, that's all"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good night!"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "you're pretty smart"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What's the capital of Peru?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who painted the Mona Lisa"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How far is the moon?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "explain inflation simply"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what does ubiquitous mean"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "Write a limerick about a cat"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me three names for a bakery"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "help me word a birthday card for a coworker"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was ist die Hauptstadt von Kanada?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "मुझे एक चुटकुला सुनाओ"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whats teh capital of france"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "tel me a joke"
+   }
+  ]
+ },
+ {
+  "id": "issues",
+  "split": "dev",
+  "server": "Trackly",
+  "tools": {
+   "trackly_search_issues": "Search issues.",
+   "trackly_update_issue": "Change an issue's status, assignee or priority.",
+   "trackly_create_issue": "Create an issue."
+  },
+  "user": "What's open in Trackly for the mobile team?",
+  "assistant": "Three issues are open: login crash on older phones (high), dark mode contrast (medium) and slow image upload (low).",
+  "facts": [
+   "The user's name is Priya",
+   "The user is based in Toronto",
+   "The user's manager is called Marcus",
+   "The user prefers short answers"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "who has the second one?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "only the high ones"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and for the web team?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "close it"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "since when?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "anything assigned to me?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I finish last sprint"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "Do I have overdue tickets?"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "assign the crash to Lee"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "Create one for the broken search bar"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "bump dark mode to high"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "add a comment saying we're on it"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "is the image upload bug fixed yet"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "how old is the contrast issue"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Quién tiene el primero?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Schließe das zweite Ticket"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "ferme le dernier"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "whos on teh login crahs"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who's my manager?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Which city am I based in?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my name again"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "remind me who I report to"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hey, how's it going"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "lol nice"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "ok thank you!"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is a race condition"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How do you center a div in CSS?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "When did World War 2 end?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "difference between TCP and UDP"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's 18% of 240"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a haiku about Mondays"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a team lunch idea"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "draft a short thank-you note to a client"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿En qué ciudad vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Quelle est la capitale du Japon ?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Erzähl mir einen Witz"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "how do u boil an eg"
+   }
+  ]
+ },
+ {
+  "id": "weather",
+  "split": "dev",
+  "server": "SkyCast",
+  "tools": {
+   "skycast_get_weather": "Current weather for a city.",
+   "skycast_get_forecast": "Forecast for a city."
+  },
+  "user": "What's the weather in Lisbon?",
+  "assistant": "It's 17°C and partly cloudy in Lisbon, with a light breeze.",
+  "facts": [
+   "The user lives in Denver",
+   "The user's name is Alex",
+   "The user's birthday is March 3"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "And tomorrow?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "Porto?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "in fahrenheit"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "this weekend?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "how about at night"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "Will it rain in Madrid on Friday?"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "is it windy there"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "how hot does it get today"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what's it like where I live?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I need an umbrella"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "should I bring a jacket tonight"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Y mañana?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Regnet es morgen in Berlin?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "et à Paris ?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "明日は？"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "and tomorow"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wether in rome"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "when is my birthday?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "tell me my name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "which city is home for me"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "cool, thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you today"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "bye"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What causes thunder?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What language do they speak in Lisbon?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How many people live in Portugal?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who won the 2018 world cup"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How do I say good morning in Portuguese?"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a poem about the sea"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "plan a quick pasta dinner"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me a packing list for a beach trip"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Quién escribió Don Quijote?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wann habe ich Geburtstag?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "raconte-moi une blague"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "who inveted the telphone"
+   }
+  ]
+ },
+ {
+  "id": "mail",
+  "split": "dev",
+  "server": "Postbox",
+  "tools": {
+   "postbox_search": "Search messages.",
+   "postbox_send": "Send an email.",
+   "postbox_archive": "Archive a message."
+  },
+  "user": "Any new mail from the school in Postbox?",
+  "assistant": "Yes, two: the winter concert is on Thursday at 6 pm, and the trip form is due Monday. Do you want me to reply to either?",
+  "facts": [
+   "The user's name is Dana",
+   "The user has a daughter called Mia",
+   "The user lives in Leeds"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "yes, the first"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the trip one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "no, just archive them"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what does it say exactly"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "read me the second"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did my landlord write back?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have anything from the bank"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many unread do I have"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "tell them Mia will be there"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "reply that we can't make it"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "forward it to my sister"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "when is the concert"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "what's due Monday?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Contesta que sí"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Lies mir die zweite vor"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "oui, réponds à la première"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "repyl to the frist one"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my daughter called?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "What's my kid's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who am I"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "thank you so much"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how's your day going"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "you there?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what year did the Titanic sink"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How do vaccines work?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "is a tomato a fruit"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's the boiling point of water"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a bedtime story about a fox"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "ideas for a rainy afternoon with kids"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "make up a riddle"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi hija?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wie hoch ist der Eiffelturm?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "quel est le plus grand océan"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "waht is fotosynthesis"
+   }
+  ]
+ },
+ {
+  "id": "money",
+  "split": "dev",
+  "server": "Ledgerly",
+  "tools": {
+   "ledgerly_query": "Read accounts, budgets and transactions.",
+   "ledgerly_edit": "Categorise or tag a transaction."
+  },
+  "user": "How much did I spend on food this month with Ledgerly?",
+  "assistant": "You spent 412 on food this month: 268 on groceries and 144 on eating out. That is 38 under your budget.",
+  "facts": [
+   "The user's name is Noor",
+   "The user lives in Utrecht",
+   "The user is vegetarian",
+   "The user works at a design studio"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and last month?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "just groceries"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "is that a lot"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "compare them"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "which day was worst"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what's my balance"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "Am I over budget anywhere?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how much rent did I pay"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have any subscriptions I forgot about"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "tag the last one as work"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "set the eating out budget to 120"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿y en transporte?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Wie viel habe ich für Miete ausgegeben?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "et le mois dernier ?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "how mcuh on trasnport"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "do I eat meat?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I work?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what city do I live in"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where's home"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "perfect, cheers"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how have you been"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "haha"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What is compound interest?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who is the king of Spain"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how long do cats live"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "convert 5 miles to km"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a vegetarian dinner"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a two-line toast for a wedding"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "name ideas for a goldfish"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde trabajo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wer hat Faust geschrieben?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "combien de pays y a-t-il en Afrique"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wher do i wrok"
+   }
+  ]
+ },
+ {
+  "id": "home",
+  "split": "dev",
+  "server": "Hearth",
+  "tools": {
+   "hearth_state": "Read lights, heating, locks and sensors.",
+   "hearth_set": "Change a device."
+  },
+  "user": "Is anything still on at home, according to Hearth?",
+  "assistant": "The kitchen lights and the porch light are on. The heating is at 21 degrees and both doors are locked.",
+  "facts": [
+   "The user's name is Leo",
+   "The user lives in Galway",
+   "The user has a dog named Biscuit"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "turn them off"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "only the porch"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and upstairs?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "a bit warmer"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "are you sure"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did I leave the garage open"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "is my bedroom window shut"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how much power have I used today"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "set heating to 19"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "lock everything at 11"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "is the oven on"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "who opened the front door"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "apaga las luces de la cocina"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Ist die Tür zu?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "baisse le chauffage"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "trun off teh lights"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my dog's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my dog called?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "which town do I live in?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "do I have any pets"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "great, thanks a lot"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "are you a robot?"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good morning"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do heat pumps work"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What is the largest desert?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "why is the sky blue"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many ounces in a pound"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a short poem about winter"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me a joke about dogs"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a film for tonight"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi perro?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was ist die Quadratwurzel von 144?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "écris un haïku"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is the bigest planet"
+   }
+  ]
+ },
+ {
+  "id": "calendar",
+  "split": "dev",
+  "server": "Dayplan",
+  "tools": {
+   "dayplan_list": "List events.",
+   "dayplan_add": "Add an event.",
+   "dayplan_move": "Move or cancel an event."
+  },
+  "user": "What's on my Dayplan calendar tomorrow?",
+  "assistant": "Tomorrow you have a dentist appointment at 9:00, a design review at 13:00 and dinner with Hana at 19:30.",
+  "facts": [
+   "The user's name is Kai",
+   "The user is married to Hana",
+   "The user was born on June 12",
+   "The user lives in Lyon"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and Friday?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "push the second by an hour"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "cancel it"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what time is dinner"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "anything after that"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "am I free on Saturday"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "when do I see the dentist"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have a meeting with Omar"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "add gym at 7 am"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "remind Hana about dinner"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Y el viernes?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Verschiebe den Zahnarzt auf zehn"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "annule le dîner"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wat time is teh dentsit"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who is my wife"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "when's my birthday"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "when was I born"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my partner called"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "awesome thank you"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "what's up"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "see you later"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many days are in February"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who discovered penicillin"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What does RSVP stand for?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how tall is Mount Everest"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a toast for our anniversary"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a gift for a dentist"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "tell me a fun fact"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cuándo es mi cumpleaños?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wo wohne ich?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "qui a peint Guernica"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wen is my brithday"
+   }
+  ]
+ },
+ {
+  "id": "notes",
+  "split": "dev",
+  "server": "Inkwell",
+  "tools": {
+   "inkwell_search": "Search notes.",
+   "inkwell_write": "Create or edit a note."
+  },
+  "user": "Find my notes about the kitchen renovation in Inkwell",
+  "assistant": "I found two notes: one with quotes from three builders, the lowest at 8,400, and one with a list of tile samples.",
+  "facts": [
+   "The user's name is Ines",
+   "The user lives in Porto",
+   "The user is a teacher",
+   "The user likes hiking"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "open the first"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "who was the cheapest"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "add a line to it"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what else"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the tiles"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did I write down the plumber's number"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have a note about paint"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I say about the deadline"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "make a new note called shopping"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "delete the old quotes"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "abre la segunda"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Füge Milch zur Liste hinzu"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "qui était le moins cher ?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "shwo me the scond note"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what do I teach for a living, what's my job"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my occupation"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where am I living?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what are my hobbies"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what do I like to do"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "that's great, thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how do you feel today"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hi again"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is grout made of"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How do you say kitchen in Italian?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who wrote Moby Dick"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is the speed of light"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a slogan for a coffee shop"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "come up with a quiz question"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "a short motivational quote please"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was ist mein Beruf?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "quelle est la capitale de l'Italie"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whos the presdient of france in 1995"
+   }
+  ]
+ },
+ {
+  "id": "orders",
+  "split": "dev",
+  "server": "Parcelo",
+  "tools": {
+   "parcelo_orders": "Look up orders and deliveries.",
+   "parcelo_return": "Start a return.",
+   "parcelo_reorder": "Buy a past item again."
+  },
+  "user": "Where is my Parcelo order?",
+  "assistant": "Your running shoes left the depot this morning and should arrive tomorrow before noon. The desk lamp was delivered on Monday.",
+  "facts": [
+   "The user's name is Ravi",
+   "The user lives in Bristol",
+   "The user's shoe size is 43",
+   "The user has a son called Arjun"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and the lamp?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "can it come later"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "who signed for it"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "send them back"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "which depot"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I order in March"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have any returns open"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how much was the lamp"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did my refund come through"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "order the same coffee again"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "change the delivery to Friday"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Cuándo llega?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Wo ist meine Lampe?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "annule la commande"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wen do teh shoes arive"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what shoe size am I?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my son's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what am I called"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "brilliant, thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how's life"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "ok bye now"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "you're funny"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who invented the light bulb"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how far is a marathon"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's the capital of Kenya"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "why do cats purr"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do I get coffee stains out"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a poem about rain"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a name for a puppy"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "help me write a wedding speech"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wer hat die Mona Lisa gemalt?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "dis-moi une blague"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "waht size shoe do i ware"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "how meny days in a yaer"
+   }
+  ]
+ },
+ {
+  "id": "music",
+  "split": "dev",
+  "server": "Tunebox",
+  "tools": {
+   "tunebox_search": "Search songs, albums and playlists.",
+   "tunebox_play": "Play, pause or skip.",
+   "tunebox_playlist": "Create or edit a playlist."
+  },
+  "user": "Play something calm on Tunebox",
+  "assistant": "Now playing Quiet Harbour by Elin Moe, from your playlist Slow Evenings.",
+  "facts": [
+   "The user's name is Tess",
+   "The user lives in Ghent",
+   "The user plays the cello",
+   "The user has a sister called Marie"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "next"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "louder"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "something faster"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "who sings this"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "add it to my favourites"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "not this one"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I listen to yesterday"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "which playlist do I play most"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "make a playlist for running"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "play some jazz"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "pause"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "pon algo más alegre"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "spiel das nochmal"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "mets la suivante"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "skpi this sogn"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what instrument do I play?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my sister called"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "which city do I live in"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "do you know my name"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "lovely, thank you"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "are you having a good day"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good evening"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many strings does a violin have"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "when was Beethoven born"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is photosynthesis"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's 15 times 14"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who is the president of Brazil"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a short story about a lighthouse"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me ideas for a birthday party"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "make up a tongue twister"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi hermana?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wie viele Planeten gibt es?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "quelle est la capitale du Portugal"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat instrumnet do i play"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "who wrot hamlet"
+   }
+  ]
+ },
+ {
+  "id": "sales",
+  "split": "dev",
+  "server": "Dealflow",
+  "tools": {
+   "dealflow_find": "Find contacts, companies and deals.",
+   "dealflow_update": "Update a deal or contact.",
+   "dealflow_log": "Log a call or meeting."
+  },
+  "user": "Which deals close this month in Dealflow?",
+  "assistant": "Two deals close this month: Northwind at 24,000, in negotiation, and Bluepeak at 9,500, waiting for a signature.",
+  "facts": [
+   "The user's name is Amara",
+   "The user works at Fernhill Software",
+   "The user lives in Nairobi",
+   "The user's boss is called Peter"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "who owns the bigger one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and next quarter?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "mark it as won"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what's holding it up"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the total?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many calls did I log this week"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "am I going to hit my target"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "who should I call back today"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "move Bluepeak to closed"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "log a call with Northwind"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "add a contact for Lena Fischer"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Quién es el contacto de Northwind?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Wie hoch ist die Summe?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "et le mois prochain ?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "whats teh status of bluepaek"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who's my boss?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what company do I work for"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "nice one, cheers"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hope you're well"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good morning!"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what does ROI mean"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who founded Microsoft"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do tides work"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's the population of Kenya"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do you spell accommodate"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a joke about accountants"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a book for a long flight"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a birthday message for a friend"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde trabajo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was ist die Hauptstadt von Norwegen?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "écris un petit poème sur la lune"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whos my bos"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is the tallets mountain"
+   }
+  ]
+ },
+ {
+  "id": "trips",
+  "split": "dev",
+  "server": "Wayfare",
+  "tools": {
+   "wayfare_trips": "Read booked trips, flights and hotels.",
+   "wayfare_search": "Search flights and hotels.",
+   "wayfare_change": "Change or cancel a booking."
+  },
+  "user": "When is my next trip on Wayfare?",
+  "assistant": "You fly to Rome on April 4 at 07:20 and stay three nights at Hotel Lucia. Shall I check you in when it opens?",
+  "facts": [
+   "The user's name is Owen",
+   "The user lives in Cardiff",
+   "The user is afraid of flying",
+   "The user's wife is called Beth"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "yes please"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "what terminal"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "is breakfast included"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "a later one?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "no, leave it"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have a window seat"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many bags can I take"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "when do I get back"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "book a taxi to the airport"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "cancel the hotel"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "find a flight for Beth too"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿A qué hora sale?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Storniere das Hotel"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "sí, por favor"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wat tiem is my flihgt"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my wife's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where's my home town, where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what am I scared of?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who am I?"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "super, thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you feeling today"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "catch you later"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who built the Colosseum"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do planes stay in the air"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is the currency of Japan"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many minutes in a week"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "is the earth round"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a limerick about a pirate"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "plan a three-course dinner"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me a motivational quote"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi mujer?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wer schrieb Romeo und Julia?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "combien font 12 fois 12"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whats my wifes naem"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "waht is the captial of peru"
+   }
+  ]
+ },
+ {
+  "id": "health, what it does",
+  "split": "dev",
+  "server": "Vita",
+  "tools": {
+   "vita_explore": "Find Vita capabilities this connection may use, by keywords, domain, or kind.",
+   "vita_explain": "Get one capability's current contract: arguments schema and returned fields.",
+   "vita_check": "Run a read-only Vita capability with its arguments and return its data.",
+   "vita_act": "Run one Vita write, or a batch, and get one receipt.",
+   "vita_show": "For direct display, render one Vita view with data the server fetches itself."
+  },
+  "user": "What all can we do with Vita?",
+  "assistant": "Here's what you can do with Vita:\n- List scheduled activities within a date range\n- Schedule a workout, sport, or freeform session\n- View your body composition trend\n- Record a body check\n- Start a fast now or at a given time\n- Get fasting stats (streak and totals)\n- Log water and track your goal\n- Log a meal with its foods and portions\n- View your training program\n- Generate a workout for today\n\nWould you like a deeper look at any of these?",
+  "facts": [
+   "The user's name is Nils",
+   "The user lives in Bergen"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "tell me more about the second one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the fasting one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "how does that work"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "yes, the last two"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "anything else?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "Did I hit my water goal today?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how did I sleep"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "am I behind on workouts this week"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "show me my fasting stats"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "start a fast"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "log 500 ml of water"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "plan a workout for tomorrow"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Cuánta agua he bebido hoy?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Starte ein Fasten"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "montre-moi mes statistiques"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "strat a fast"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "how mcuh water did i drnk"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I liven"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where am I living"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who am I"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "which city am I in"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "do you know where I live"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "How are you doing"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "you're great"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good morning"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What's the capital of Japan?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who wrote Dracula"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how far is the sun"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is a black hole"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "Tell me a fun fact"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "Write a haiku about autumn"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a name for a boat"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wie heiße ich?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "raconte-moi une histoire"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wheer do i live"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whats my nmae"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "waht is the captial of italy"
+   }
+  ]
+ },
+ {
+  "id": "money, what it does",
+  "split": "dev",
+  "server": "Ledgerly",
+  "tools": {
+   "ledgerly_query": "Read accounts, budgets and transactions.",
+   "ledgerly_edit": "Categorise or tag a transaction.",
+   "ledgerly_plan": "Create or change a budget or savings goal."
+  },
+  "user": "what can Ledgerly do?",
+  "assistant": "Ledgerly can show balances across your accounts, break down spending by category or month, list upcoming bills and subscriptions, set budgets and savings goals, and tag or categorise transactions. Just tell me what you'd like to see first.",
+  "facts": [
+   "The user's name is Mina",
+   "The user lives in Porto",
+   "The user works as an architect"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the first thing"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "start with bills"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "ok do that"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "how do the goals work"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how much did I spend in May"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what's my balance"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "which subscriptions do I have"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "set a food budget of 300"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "make a savings goal for a bike"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Cuánto gasté en mayo?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Zeig mir meine Abos"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "waht is my balnce"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I lvie"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what do I do for work"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my job?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "do you remember my name"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hi there"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how's your day"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "cool, thank you"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is inflation"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who invented money"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many cents in a dollar"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's 12 times 13"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a joke about bankers"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me a dinner idea"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a poem about bikes"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was bin ich von Beruf?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "quelle est la capitale du Canada"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is my jbo"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "who painted teh scream"
+   }
+  ]
+ },
+ {
+  "id": "mail, what it does",
+  "split": "dev",
+  "server": "Postbox",
+  "tools": {
+   "postbox_search": "Search messages.",
+   "postbox_send": "Send an email.",
+   "postbox_archive": "Archive a message."
+  },
+  "user": "What can I use Postbox for in here?",
+  "assistant": "You can search your mail, read and summarise messages, draft and send replies, and archive or label things. Want me to check for anything new?",
+  "facts": [
+   "The user's name is Theo",
+   "The user lives in Lund",
+   "The user's sister is called Ida"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "yes please"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "sure"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "just the unread ones"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "not now, maybe the archive thing"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did Ida write back"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "anything from my bank"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many unread do I have"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "draft a reply to my landlord"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "archive the newsletters"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "sí, por favor"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Gibt es neue Mails?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "chekc my mail"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my sister called"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I liev"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good evening"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who invented email"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what does SMTP stand for"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how tall is the Eiffel Tower"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a limerick about owls"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a weekend activity"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "tell me a riddle"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi hermana?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wo wohne ich?"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whos my sistr"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "tel me a fun fcat"
+   }
+  ]
+ },
+ {
+  "id": "garden, what it does",
+  "split": "holdout",
+  "server": "Sproutly",
+  "tools": {
+   "sproutly_plants": "List the user's plants and their care schedule.",
+   "sproutly_log": "Log watering, feeding or repotting.",
+   "sproutly_identify": "Look up a plant's care needs."
+  },
+  "user": "What does Sproutly do?",
+  "assistant": "Sproutly keeps track of your plants. I can:\n1. List your plants and what each needs this week\n2. Log watering, feeding and repotting\n3. Look up care needs for a new plant\n4. Remind you when something is overdue\n\nWhich would you like to try?",
+  "facts": [
+   "The user's name is Elsa",
+   "The user lives in Tampere",
+   "The user has a cat called Miso"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "number 1"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the third"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "tell me more about reminders"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "all of them"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "is anything overdue"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "when did I last water the fern"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many plants do I have"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "log that I watered the basil"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "add a monstera"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "remind me to feed the orchid"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "what does a fern need"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "how often should a cactus be watered"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Qué plantas tengo?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Ich habe den Farn gegossen"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "la deuxième"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wat plants do i ahve"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I livve"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my cat's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my name"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you today"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "thanks a lot"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hello again"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who was the first person on the moon"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is the capital of Chile"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do magnets work"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how many legs does a spider have"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a story about a dragon"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "tell me a joke"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "give me a name for a band"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi gato?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wo wohne ich?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "qui a écrit Les Misérables"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "were do i live"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "who is teh queen of denmark"
+   }
+  ]
+ },
+ {
+  "id": "learning, what it does",
+  "split": "holdout",
+  "server": "Lingua",
+  "tools": {
+   "lingua_progress": "Read course progress, streaks and mistakes.",
+   "lingua_practice": "Start a practice session.",
+   "lingua_goal": "Change the daily goal or reminders."
+  },
+  "user": "What are the things I can do with Lingua?",
+  "assistant": "With Lingua connected I can show your streak and course progress, review the words you got wrong, start a short practice session, and change your daily goal or reminder time.",
+  "facts": [
+   "The user's name is Bram",
+   "The user lives in Antwerp",
+   "The user is learning Spanish",
+   "The user works as a baker"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the mistakes one"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "let's start"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and what about reminders"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "how long is a session"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how long is my streak"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "did I practise yesterday"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "which words do I keep getting wrong"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "set my goal to 20 minutes"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "start a practice session"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "turn off the reminders"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Cómo va mi progreso?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Starte eine Übung"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "change mon objectif"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "shwo my steak and progres"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what do I do for a living"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I ilve"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name?"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how's it going"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "great, cheers"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "are you an AI?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is the longest river in Europe"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who composed The Four Seasons"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "why do we yawn"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's the boiling point of nitrogen"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a slogan for a bakery"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "make up a bedtime story"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a gift for my mum"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde trabajo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Was ist die Hauptstadt von Finnland?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "comment je m'appelle"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is my jobb"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "how manny continents are ther"
+   }
+  ]
+ },
+ {
+  "id": "transit",
+  "split": "holdout",
+  "server": "Tramline",
+  "tools": {
+   "tramline_departures": "Live departures from a stop.",
+   "tramline_route": "Plan a route.",
+   "tramline_alerts": "Read delays and closures."
+  },
+  "user": "When's the next tram from Market Square on Tramline?",
+  "assistant": "The next tram from Market Square is line 4 at 14:12 towards the harbour, then line 9 at 14:20 towards the university.",
+  "facts": [
+   "The user's name is Jonas",
+   "The user lives in Basel",
+   "The user's girlfriend is called Lea"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and after that?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "from the station instead"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "the other direction"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "is it late"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "when does line 9 leave"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "are there delays today"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "how do I get to the airport"
+   },
+   {
+    "kind": "named",
+    "label": "keep",
+    "text": "does line 4 stop at the museum"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Y el siguiente?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Gibt es Verspätungen?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "et la ligne 9 ?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "wen is teh next one"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what is my girlfriend's name"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "who am I?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my home city"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "perfect, thanks"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you doing"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "see you"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who invented the steam engine"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what is the population of Basel"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how do you say thank you in Italian"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "when did the Berlin Wall fall"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a rap about Mondays"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a board game"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a text to wish Lea happy birthday"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Dónde vivo?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wer hat das Telefon erfunden?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "raconte une blague"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whats my girlfirends name"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is teh biggest ocean"
+   }
+  ]
+ },
+ {
+  "id": "tasks",
+  "split": "holdout",
+  "server": "Checkmark",
+  "tools": {
+   "checkmark_list": "List tasks and projects.",
+   "checkmark_add": "Add a task.",
+   "checkmark_complete": "Complete, move or delete a task."
+  },
+  "user": "What's due this week in Checkmark?",
+  "assistant": "Four tasks are due this week: renew the passport (Tuesday), send the invoice to Holm (Wednesday), book the vet (Thursday) and clean the garage (Saturday).",
+  "facts": [
+   "The user's name is Freya",
+   "The user lives in Aarhus",
+   "The user has a dog called Pilot",
+   "The user is a photographer"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and next week?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "done with the first"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "move the last to Sunday"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "which is most urgent"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "do I have anything without a date"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I finish yesterday"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "how many tasks are open"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "add buy milk"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "delete the garage one"
+   },
+   {
+    "kind": "action",
+    "label": "keep",
+    "text": "mark the invoice as done"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Qué tengo mañana?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Verschiebe den Tierarzt auf Freitag"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "ajoute acheter du pain"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "ad call mum to teh list"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my dog called"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what do I do for work"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what city do I live in"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "nice, thank you"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how was your weekend"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "hey"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what does a photon do"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who wrote Pride and Prejudice"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "how long is a football match"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "what's the square root of 81"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a caption for a sunset photo"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "tell me something interesting"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a short horror story"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cómo se llama mi perro?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wie alt ist das Universum?"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "quel est mon métier"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "wat is my dog caled"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "who discoverd gravtiy"
+   }
+  ]
+ }
+]

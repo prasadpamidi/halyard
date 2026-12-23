@@ -278,7 +278,11 @@ public enum HarnessHypotheses {
         id: "T6",
         layer: .tools,
         claim: "After a server's tools were used, a message about something else is not offered them, and a follow-up still is.",
-        scripts: [ConversationFixtures.serverThenSmallTalk, ConversationFixtures.serverThenFollowUps]
+        scripts: [
+            ConversationFixtures.serverThenSmallTalk,
+            ConversationFixtures.serverThenFollowUps,
+            ConversationFixtures.serverThenKnownFacts,
+        ]
     ) { traces in
         Self.expectationRate(traces, prefixes: ["offered but should not be", "tool not offered"]) {
             $0.toolsNotOffered.count + $0.toolsOffered.count

@@ -936,6 +936,76 @@ wouldn't name Japan's capital.
 `leavesTaskOnNewTopic` does the last row. A follow-up's request is identical
 with it on or off (`FollowUpCheckTests`). `device_evals` gates T6 from here on.
 
+**Questions a recalled fact answers.** In a later phone chat (0.15.2), "Where
+do I liven" after a Niora question was still offered Niora's five tools, with
+"The user lives in ..." recalled for that very message: "I" always counted as
+asking for the server's data. The model called a location lookup that doesn't
+exist and opened with its error. `KnownFactCheck` now looks at the facts
+`RAGMiddleware` recalled for the message: when every word that carries the
+question is in one of them, the message leaves the task. Facts with a number
+and questions about what the user did ("Did I hit my goal?") don't count,
+because the server may know better. The new script `server-then-known-facts`
+holds this: with it, T6 met 44 of 54 expectations on both Avyra arms before and
+54 of 54 after, and no other verdict moved in either tier.
+`testNewTopicOnDevice` has a gated "known fact" condition.
+
+**A router instead of word rules.** The rules are English word lists, and each
+phone chat found another gap. `evals/topic-routing.json` measures that:
+hand-labelled messages sent after a made-up server was used (follow-ups, the
+user's data, actions, known facts, small talk, general questions, writing; also
+in other languages and with typos). "dev" chats are for tuning, "holdout" ones
+only judge. The wording was chosen on the first 430 messages, twelve servers,
+eight of them "dev" (`TopicRoutingDeviceTests`, Mac, macOS 27.3):
+
+| Router | Split | Follow-ups lost | New topics kept | Median |
+| --- | --- | --- | --- | --- |
+| word rules | dev | 14 of 132 | 59 of 157 | 0 s |
+| model: service, fact or general | dev | 5 of 132 | 68 of 157 | 0.6 s |
+| model: could a stranger answer it, yes or no | dev | 36 of 132 | 82 of 157 | 0.6 s |
+| model: six kinds | dev | 83 of 132 | 6 of 157 | 0.7 s |
+| and examples | dev | 70 of 132 | 0 of 157 | 0.8 s |
+| and names the request first | dev | 15 of 132 | 1 of 157 | 1.4 s |
+| and lookups count as the service's (ships) | dev | 6 of 132 | 2 of 157 | 1.5 s |
+| word rules | holdout | 3 of 60 | 33 of 81 | 0 s |
+| ships | holdout | 2 of 60 | 1 of 81 | 1.7 s |
+
+The first two model rows are totals over the eight servers, scored before the
+four held out at the time were moved to "dev". Asking separately whether a
+known fact answers the message lost more follow-ups (54 and 87 of 132).
+Similarity between Apple's sentence embeddings of the message and the server's
+turns, tools and facts was no use: each ranked a follow-up above a new topic
+0.44 to 0.59 of the time, where 0.5 is chance.
+
+In whole chats that wording still failed. After "What all can we do with
+Niora?" it kept the server for "Where do I liven" 9 times in 10, and the reply
+offered fitness classes: no labelled chat opened with a list of what a server
+can do. Three now do, and four new servers replaced the held-out ones, which
+moved to "dev". The words now settle the clear cases first
+(`TopicRequest.settledByWords`: thanks, small talk, a question a recalled fact
+answers), with no wait. On all 663 messages:
+
+| Router | Split | Follow-ups lost | New topics kept | Median |
+| --- | --- | --- | --- | --- |
+| word rules | dev | 17 of 233 | 110 of 298 | 0 s |
+| ships | dev | 10 of 233 | 4 of 298 | 1.5 s |
+| word rules | holdout | 4 of 56 | 28 of 76 | 0 s |
+| ships | holdout | 0 of 56 | 0 of 76 | 1.5 s |
+
+The words settled 83 of these, all correctly. Three of the lost follow-ups were
+a bare "sure" or "sí, por favor" to the assistant's question; a bare English
+yes or no is settled by words since. Telling the model that the last exchange
+may be a list, or cutting that exchange shorter, didn't help.
+
+In whole chats (`verify` on b61a9aa) the T6 gates were 0 wrong of 36, and none of
+the 24 requests after a new topic or a known-fact question held anything from
+the server. A question a recalled fact answers took 0.7 s, the same as with no
+server; a new topic the model had to judge took 2.3 s.
+
+`DefaultContextAssembler` asks the router at most once a turn and keeps the
+word rules for when it can't answer.
+`TopicRoutingDeviceTests` fails above 10% wrong in either half, for either
+mistake, and the T6 gates check the arm that uses it.
+
 Open:
 
 - **T6b**: follow-ups are judged on reaching the server, not on being true. Its

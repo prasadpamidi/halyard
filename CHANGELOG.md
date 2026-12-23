@@ -7,6 +7,15 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Added
+
+- `TopicRouter`, and `DefaultContextAssembler(topicRouter:)`: decides whether a message still belongs to the MCP server used before it (T6). `FoundationModelsTopicRouter` in `HalyardApple` asks Apple's on-device model, in a session of its own, for one of six kinds, so it works in any language the model knows and with typos. On 132 labelled messages to servers it was never tuned on it was wrong 0 times and the word rules 32 times; on the other 531, 14 and 127. It runs at most once a turn, only when a tool was called in the last three turns and the message matches none of its tools, and takes about 1.5 seconds then; thanks, small talk and questions a recalled fact answers are settled without it (`TopicRequest.settledByWords`). **Hosts have to pass it**; without one, or when it doesn't answer within three seconds or the turn allows no hidden calls, the word rules decide as before. `ContextAllocation.topicDecision` shows what it decided.
+- `TopicRoutingEval` and `evals/topic-routing.json`: 663 labelled messages for sixteen made-up servers, to score a router.
+
+### Fixed
+
+- Without a router too, a question about the user that a recalled fact answers no longer goes to the MCP server used just before it (T6). "I" or "my" in a message always counted as asking for the server's data, so after a question about Niora, "Where do I live" was offered Niora's tools with the user's city already recalled, and the on-device model called a lookup that doesn't exist and opened with its error. `RAGMiddleware` now marks the facts it recalled, and `DefaultContextAssembler` leaves the server's tools and turns out when one of them answers the question. "Did I hit my goal?" still reaches the server, and so does anything no recalled fact covers. A fact with a number in it (a weight, a target) doesn't count, since the server may have a newer one.
+
 ## [0.15.2] - 2026-12-23
 
 ### Fixed
