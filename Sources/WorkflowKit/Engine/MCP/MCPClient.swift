@@ -152,6 +152,48 @@ public struct MCPClient: Sendable {
         }
     }
 
+    /// Enumerate the server's resources, draining pagination.
+    ///
+    /// A tool is something the model *calls*; a resource is content the
+    /// host can read or render. MCP Apps arrive here: a `ui://` resource
+    /// whose MIME type carries `profile=mcp-app` is an interactive view
+    /// rather than data (`MCPResourceDescriptor.isInteractiveUI`).
+    public func listResources() async throws -> [MCPResourceDescriptor] {
+        try await self.withConnectedClient(retry: .onConnectionFailure) { client in
+            var collected: [MCP.Resource] = []
+            var cursor: String?
+            repeat {
+                let (resources, next) = try await client.listResources(cursor: cursor)
+                collected.append(contentsOf: resources)
+                cursor = next
+            } while cursor != nil
+            return collected.map {
+                MCPResourceDescriptor(
+                    uri: $0.uri,
+                    name: $0.name,
+                    description: $0.description,
+                    mimeType: $0.mimeType,
+                    size: $0.size
+                )
+            }
+        }
+    }
+
+    /// Read one resource by URI. A resource may have several parts, each
+    /// text or base64 `blob`.
+    public func readResource(uri: String) async throws -> [MCPResourceContent] {
+        try await self.withConnectedClient(retry: .onConnectionFailure) { client in
+            try await client.readResource(uri: uri).map { content in
+                MCPResourceContent(
+                    uri: content.uri,
+                    mimeType: content.mimeType,
+                    text: content.text,
+                    blob: content.blob
+                )
+            }
+        }
+    }
+
     // MARK: Private
 
     private let serverURL: URL
@@ -255,8 +297,18 @@ public struct MCPClient: Sendable {
             description: tool.description,
             inputSchemaJSON: self.schemaJSON(tool.inputSchema),
             readOnlyHint: tool.annotations.readOnlyHint,
-            destructiveHint: tool.annotations.destructiveHint
+            destructiveHint: tool.annotations.destructiveHint,
+            uiResourceURI: self.uiResourceURI(tool)
         )
+    }
+
+    /// `_meta.ui.resourceUri`, or the flat `ui/resourceUri` key servers
+    /// used before the MCP Apps spec settled.
+    private static func uiResourceURI(_ tool: MCP.Tool) -> String? {
+        let fields = tool._meta?.fields
+        let uri = fields?["ui"]?.objectValue?["resourceUri"]?.stringValue
+            ?? fields?["ui/resourceUri"]?.stringValue
+        return uri.flatMap { $0.hasPrefix("ui://") ? $0 : nil }
     }
 
     /// Re-serialise the tool's input schema (`Value`) to pretty JSON so

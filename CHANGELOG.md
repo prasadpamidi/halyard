@@ -7,6 +7,11 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Added
+
+- `HalyardTools`: `ChartIntent` and `VegaLiteCompiler` turn a small typed chart request plus a tool result's rows into a Vega-Lite spec, so a model picks the chart and fields but never writes the numbers. `TabularExtraction` finds the rows in a tool result, including JSON sent as text by an MCP server or in an HTTP body.
+- `MCPClient.listResources()` and `readResource(uri:)`, and `MCPToolDescriptor.uiResourceURI`, the view a tool declares for its result (MCP Apps).
+
 ## [0.14.3] - 2026-12-16
 
 ### Added
