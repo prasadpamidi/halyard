@@ -12,6 +12,13 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - The gated device-eval wording is now "known facts, ranked tools". Apple's on-device model in macOS 27.3 held back more than the one before: with the old wording it said it didn't know where the user lives or who wrote Romeo and Juliet, asked questions instead of drafting a plan, and said it would remember an allergy without calling `remember_fact`. On the three gated E1 conditions the old wording was wrong 51 of 288 times and the new one 6 of 288; S17 and F4 stay at 0. The limits are unchanged. **Hosts that copied the old wording need the new one**: the chat rules, the line under the memory heading and the `remember_fact` guidance.
 - E1: "I'm allergic to peanuts." is a regular ask, and five new held-out asks replace it.
 
+### Fixed
+
+- `CalculatorTool` no longer crashes the app. Apple's model writes "18% of 247", which `NSExpression` answered with an exception Swift can't catch. A parser replaces it on every platform: it reads percentages, currency signs, digit grouping, `×` and `÷`, and `min`/`max`, which the description promised and didn't work, and throws on the rest. Division by zero is now an error, not infinity, and 7006652 is no longer written as 7.00665e+06.
+- Apple's model can fill in a tool field that is an object without named fields (`{"type":"object","additionalProperties":true}`), as in a server's "arguments for the action you picked". `SchemaBridgeTool` built it as an object with no fields, so only `{}` could be sent and every date, limit or filter was lost. The model now writes a list of names and values and the tool gets the object. Values are text, numbers and booleans; a nested object or list can't be sent this way.
+- In a tool's schema, "or null" makes a field optional. It was offered to Apple's model as a choice between the field's type and any string.
+- `CalendarRemindersCapability` writes dates in the user's time zone (`init(backend:timeZone:)`), not UTC. A reminder due at 5 PM in California read as due the next day.
+
 ### Added
 
 - `device_evals` takes `arms:`, `asks:` and `conditions:` (separated by `;`) to compare wordings on part of E1.
