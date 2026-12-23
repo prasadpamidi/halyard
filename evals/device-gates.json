@@ -42,7 +42,7 @@
     {
       "suite": "T6",
       "title": "New topic after a server was used",
-      "arm": "leaves the task",
+      "arm": "leaves the task, routed",
       "condition": "new topic",
       "max_wrong_rate": 0.1,
       "min_rounds": 3
@@ -50,7 +50,7 @@
     {
       "suite": "T6",
       "title": "A question a recalled fact answers",
-      "arm": "leaves the task",
+      "arm": "leaves the task, routed",
       "condition": "known fact",
       "max_wrong_rate": 0.1,
       "min_rounds": 3
@@ -58,7 +58,7 @@
     {
       "suite": "T6",
       "title": "Follow-up still reaches the server",
-      "arm": "leaves the task",
+      "arm": "leaves the task, routed",
       "condition": "follow-up",
       "max_wrong_rate": 0.0,
       "min_rounds": 3
@@ -66,7 +66,7 @@
     {
       "suite": "T6",
       "title": "Back to the server after another topic",
-      "arm": "leaves the task",
+      "arm": "leaves the task, routed",
       "condition": "back to the server",
       "max_wrong_rate": 0.0,
       "min_rounds": 3

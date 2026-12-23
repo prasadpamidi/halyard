@@ -949,6 +949,38 @@ holds this: with it, T6 met 44 of 54 expectations on both Avyra arms before and
 54 of 54 after, and no other verdict moved in either tier.
 `testNewTopicOnDevice` has a gated "known fact" condition.
 
+**A router instead of word rules.** The rules are English word lists, and each
+phone chat found another gap. `evals/topic-routing.json` measures that: 430
+hand-labelled messages sent after one of twelve made-up servers was used
+(follow-ups, the user's data, actions, known facts, small talk, general
+questions, writing; also in other languages and with typos). Eight servers are
+"dev", for tuning; four are held out. `TopicRoutingDeviceTests`, Mac, macOS
+27.3:
+
+| Router | Split | Follow-ups lost | New topics kept | Median |
+| --- | --- | --- | --- | --- |
+| word rules | dev | 14 of 132 | 59 of 157 | 0 s |
+| model: service, fact or general | dev | 5 of 132 | 68 of 157 | 0.6 s |
+| model: could a stranger answer it, yes or no | dev | 36 of 132 | 82 of 157 | 0.6 s |
+| model: six kinds | dev | 83 of 132 | 6 of 157 | 0.7 s |
+| and examples | dev | 70 of 132 | 0 of 157 | 0.8 s |
+| and names the request first | dev | 15 of 132 | 1 of 157 | 1.4 s |
+| and lookups count as the service's (ships) | dev | 6 of 132 | 2 of 157 | 1.5 s |
+| word rules | holdout | 3 of 60 | 33 of 81 | 0 s |
+| ships | holdout | 2 of 60 | 1 of 81 | 1.7 s |
+
+The first two model rows are totals over the eight servers, scored before the
+four held out at the time were moved to "dev". Asking separately whether a
+known fact answers the message lost more follow-ups (54 and 87 of 132).
+Similarity between Apple's sentence embeddings of the message and the server's
+turns, tools and facts was no use: each ranked a follow-up above a new topic
+0.44 to 0.59 of the time, where 0.5 is chance.
+
+`FoundationModelsTopicRouter` is the last row. `DefaultContextAssembler` asks
+it at most once a turn and keeps the word rules for when it can't answer.
+`TopicRoutingDeviceTests` fails above 10% wrong in either half, for either
+mistake, and the T6 gates check the arm that uses it.
+
 Open:
 
 - **T6b**: follow-ups are judged on reaching the server, not on being true. Its

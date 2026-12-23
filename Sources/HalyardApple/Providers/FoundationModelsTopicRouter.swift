@@ -9,77 +9,35 @@
 
     // MARK: - FoundationModelsTopicRouter
 
-    /// Asks Apple's on-device model one closed question before the request
-    /// is built: does this message need the service just used, or not.
+    /// Asks Apple's on-device model what kind of message this is before the
+    /// request is built: one that needs the service just used, or not.
     ///
-    /// The answer is generated as one of a fixed set of words, in a
-    /// session of its own, so the reply can only be a decision and none of
-    /// it reaches the chat. It reads any language the model does and needs
-    /// no word lists.
+    /// The model names the request in a few words, then picks one of a
+    /// fixed set of kinds, in a session of its own. The reply can only be a
+    /// decision and none of it reaches the chat. It needs no word lists and
+    /// reads any language the model does. A decision takes about 1.6
+    /// seconds on a Mac; `evals/topic-routing.json` scores it (T6).
     @available(iOS 26.0, macOS 26.0, *)
     public struct FoundationModelsTopicRouter: TopicRouter {
         // MARK: Lifecycle
 
-        /// - Parameter prompt: The instructions and the answers to pick from.
-        public init(prompt: Prompt = .needs) {
-            self.prompt = prompt
-        }
+        public init() { }
 
         // MARK: Public
-
-        public struct Prompt: Sendable {
-            // MARK: Public
-
-            /// Asks what the message needs: the service, a saved fact or
-            /// neither.
-            public static let needs = Self(
-                instructions: """
-                You route messages in a chat app. The user just used a connected service. Decide what is \
-                needed to answer their new message.
-                service: it reads or changes the user's data in the service, or continues, corrects or asks \
-                about the last exchange.
-                fact: one of the known facts about the user already answers it.
-                general: anything else, such as general knowledge, writing, jokes, greetings or thanks.
-                """,
-                choices: [("fact", .newTopic), ("general", .newTopic), ("service", .continuesTask)]
-            )
-
-            // MARK: Internal
-
-            let instructions: String
-            /// The answers to pick from, in the order the model sees them.
-            let choices: [(answer: String, decision: TopicDecision)]
-            /// Has the model write this about the message before it picks.
-            /// Naming the request first took wrong answers from 70 to 16 of
-            /// 289 with the same instructions, for 0.6 s more.
-            var writesFirst: String?
-            /// First asks, without mentioning the service, whether a known
-            /// fact answers the message, and leaves the service if so.
-            var checksFactsFirst = false
-        }
 
         public func route(_ request: TopicRequest) async -> TopicDecision? {
             guard SystemLanguageModel.default.isAvailable else {
                 return nil
             }
             do {
-                if self.prompt.checksFactsFirst, !request.knownFacts.isEmpty {
-                    let answer = try await Self.pick(
-                        from: ["yes", "no"],
-                        instructions: Self.factInstructions,
-                        question: Self.factQuestion(for: request)
-                    )
-                    if answer == "yes" {
-                        return .newTopic
-                    }
-                }
-                let answer = try await Self.pick(
-                    from: self.prompt.choices.map(\.answer),
-                    instructions: self.prompt.instructions,
-                    question: Self.question(for: request),
-                    writesFirst: self.prompt.writesFirst
+                let session = LanguageModelSession(instructions: Self.instructions)
+                let response = try await session.respond(
+                    to: Self.question(for: request),
+                    schema: Self.schema(),
+                    options: FoundationModels.GenerationOptions(sampling: .greedy)
                 )
-                return self.prompt.choices.first { $0.answer == answer }?.decision
+                let kind = try response.content.value(String.self, forProperty: "answer")
+                return Self.kinds.first { $0.name == kind }?.decision
             } catch {
                 topicLogger.notice("topic routing failed: \(error)")
                 return nil
@@ -104,49 +62,51 @@
             ].joined(separator: "\n\n")
         }
 
-        static func factQuestion(for request: TopicRequest) -> String {
-            let facts = request.knownFacts.prefix(8).map { "- \($0.prefix(160))" }
-            return "Facts about the user:\n" + facts.joined(separator: "\n")
-                + "\n\nMessage:\n" + request.message.prefix(600)
-        }
-
         // MARK: Private
 
-        private static let factInstructions = """
-        You get facts about a user and a message they wrote. Is the message a question about the user \
-        that one of the facts answers? It may be in any language or misspelled.
-        yes: a fact gives the answer.
-        no: no fact gives the answer, or it isn't a question about the user.
+        private static let kinds: [(name: String, decision: TopicDecision)] = [
+            ("personal_fact", .newTopic), ("small_talk", .newTopic), ("general_knowledge", .newTopic),
+            ("writing_or_ideas", .newTopic), ("service_data", .continuesTask), ("follow_up", .continuesTask),
+        ]
+
+        /// Six kinds rather than "needs the service, yes or no": asked
+        /// that way the model filed greetings and poems under the service.
+        /// Score any change with `TopicRoutingDeviceTests`.
+        private static let instructions = """
+        You sort messages in a chat app. The user just used a connected service. Pick the kind of their \
+        new message. It may be in any language or misspelled.
+        personal_fact: a question about the user that a known fact answers, such as their name, home, job \
+        or family.
+        small_talk: a greeting, thanks, goodbye, or a remark to the assistant.
+        general_knowledge: a question about the world that the service's tools don't look up.
+        writing_or_ideas: asks for a text, joke, recipe, plan or ideas unrelated to the service.
+        service_data: something the service's tools can look up or change, such as this user's data, or \
+        the same lookup for another place, day or item.
+        follow_up: only makes sense after the last exchange, such as a short reply, a correction or \
+        "and the other one?".
+
+        Examples, after a question to a library service about a borrowed book:
+        "when is it due" is follow_up. "the blue one" is follow_up. "did I pay the fine" is service_data. \
+        "renew everything" is service_data. "what's my job" is personal_fact. "cheers mate" is small_talk. \
+        "how old is the sun" is general_knowledge. "who wrote that song about rain" is general_knowledge. \
+        "write a poem about trains" is writing_or_ideas.
         """
 
-        private let prompt: Prompt
-
-        /// One answer out of `answers`, from a session of its own.
-        private static func pick(
-            from answers: [String],
-            instructions: String,
-            question: String,
-            writesFirst: String? = nil
-        ) async throws -> String {
-            let choice = DynamicGenerationSchema(name: "Answer", anyOf: answers)
-            let session = LanguageModelSession(instructions: instructions)
-            let options = FoundationModels.GenerationOptions(sampling: .greedy)
-            guard let writesFirst else {
-                let schema = try GenerationSchema(root: choice, dependencies: [])
-                return try await session.respond(to: question, schema: schema, options: options)
-                    .content.value(String.self)
-            }
+        /// Naming the request before picking costs 0.6 s and took wrong
+        /// answers from 70 to 16 of 289 with the same instructions.
+        private static func schema() throws -> GenerationSchema {
             let root = DynamicGenerationSchema(name: "Routing", properties: [
                 DynamicGenerationSchema.Property(
                     name: "asksFor",
-                    description: writesFirst,
+                    description: "What the new message asks for, in under eight words",
                     schema: DynamicGenerationSchema(type: String.self)
                 ),
-                DynamicGenerationSchema.Property(name: "answer", schema: choice),
+                DynamicGenerationSchema.Property(
+                    name: "answer",
+                    schema: DynamicGenerationSchema(name: "Answer", anyOf: Self.kinds.map(\.name))
+                ),
             ])
-            let schema = try GenerationSchema(root: root, dependencies: [])
-            return try await session.respond(to: question, schema: schema, options: options)
-                .content.value(String.self, forProperty: "answer")
+            return try GenerationSchema(root: root, dependencies: [])
         }
     }
 

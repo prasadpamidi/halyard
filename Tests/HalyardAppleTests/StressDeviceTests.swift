@@ -2049,7 +2049,8 @@
         /// must still reach it, also after a turn about something else
         /// ("back to the server"). "known fact" asks something a recalled
         /// fact answers ("Where do I live"), which a phone sent to Niora.
-        /// "connected only" sends the message with
+        /// "routed" is the arm that ships: Apple's model decides which it
+        /// is, not the word rules. "connected only" sends the message with
         /// no opener, so a server that leaks without being used shows
         /// up on its own. Arms are interleaved,
         /// `HALYARD_EVERYDAY_REPEATS` rounds (3).
