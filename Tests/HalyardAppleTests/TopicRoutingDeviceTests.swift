@@ -85,13 +85,13 @@
             ("needs, facts first", Prompt(
                 instructions: Prompt.needs.instructions, choices: Prompt.needs.choices, checksFactsFirst: true
             )),
-            ("kinds", Prompt(instructions: Self.kinds, choices: Self.kindChoices)),
-            ("kinds, examples", Prompt(instructions: Self.kinds + Self.examples, choices: Self.kindChoices)),
+            ("kinds", Prompt(instructions: TopicRoutingDeviceTests.kinds, choices: TopicRoutingDeviceTests.kindChoices)),
+            ("kinds, examples", Prompt(instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices)),
             ("kinds, examples, facts first", Prompt(
-                instructions: Self.kinds + Self.examples, choices: Self.kindChoices, checksFactsFirst: true
+                instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices, checksFactsFirst: true
             )),
             ("kinds, examples, says what first", Prompt(
-                instructions: Self.kinds + Self.examples, choices: Self.kindChoices, saysWhatFirst: true
+                instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices, saysWhatFirst: true
             )),
         ]
 

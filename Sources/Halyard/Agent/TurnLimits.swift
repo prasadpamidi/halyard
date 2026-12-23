@@ -272,6 +272,9 @@ public final class TurnBudget: @unchecked Sendable {
 
     // MARK: Internal
 
+    /// Whether the turn's message left the last task (T6).
+    let topicRoute = TopicRoute()
+
     /// The reason the step about to run must be the wrap-up, or `nil`
     /// when it may offer tools.
     func wrapUpReason(stepIndex: Int) -> TurnLimitReason? {

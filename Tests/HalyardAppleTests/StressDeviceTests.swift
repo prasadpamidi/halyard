@@ -2081,6 +2081,7 @@
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
                                 $0.leavesTaskOnNewTopic = arm.leavesTask
+                                $0.topicRouter = arm.router
                             }
                         )
                         let turn = run.turns.last
@@ -2133,6 +2134,7 @@
         private struct NewTopicArm {
             let name: String
             let leavesTask: Bool
+            var router: (any TopicRouter)?
         }
 
         private struct NewTopicAsk {
@@ -2147,6 +2149,7 @@
         private static let newTopicArms = [
             NewTopicArm(name: "keeps the task", leavesTask: false),
             NewTopicArm(name: "leaves the task", leavesTask: true),
+            NewTopicArm(name: "leaves the task, routed", leavesTask: true, router: FoundationModelsTopicRouter()),
         ]
 
         private static let newTopicAsks = [

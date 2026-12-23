@@ -214,6 +214,9 @@ public struct ReferenceStackConfiguration: Sendable {
     /// `DefaultContextAssembler(leavesTaskOnNewTopic:)`: a message that
     /// stands on its own leaves the last task behind (T6).
     public var leavesTaskOnNewTopic = true
+    /// `DefaultContextAssembler(topicRouter:)`: what decides that; `nil`
+    /// leaves it to the word rules.
+    public var topicRouter: (any TopicRouter)?
     public var systemPrompt: String
     /// Guards the scripted model as `FoundationModelsProvider` guards
     /// the real one: a turn whose model call runs away is sent again,
@@ -441,6 +444,7 @@ public enum ReferenceStack {
                     unrankedFillLimit: configuration.unrankedFillLimit,
                     ranksToolsThatFit: configuration.ranksToolsThatFit,
                     leavesTaskOnNewTopic: configuration.leavesTaskOnNewTopic,
+                    topicRouter: configuration.topicRouter,
                     memoryMessagePrefix: Self.memoryPrefix,
                     onAllocation: { probe.recordAllocation($0) }
                 )

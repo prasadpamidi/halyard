@@ -84,6 +84,12 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///     that called tools are left out of the request. The saved
     ///     history is never changed, so a later follow-up gets them
     ///     back. On by default.
+    ///   - topicRouter: Decides whether a message leaves the task, once
+    ///     a turn, when a tool was called in the last `workingSetTurns`
+    ///     turns and the message matches none of its tools. Without one,
+    ///     when it can't tell, takes over two seconds, or the turn allows
+    ///     no hidden model calls (Low Power, a hot phone), English word
+    ///     rules decide.
     ///   - onAllocation: Called with the breakdown after each assembly.
     ///
     ///     Without this the accounting is computed and discarded, which
@@ -110,6 +116,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         ranksToolsThatFit: Bool = false,
         workingSetTurns: Int = 3,
         leavesTaskOnNewTopic: Bool = true,
+        topicRouter: (any TopicRouter)? = nil,
         memoryMessagePrefix: String? = nil,
         onAllocation: (@Sendable (ContextAllocation) -> Void)? = nil,
         onAssembled: (@Sendable (AssembledContext) -> Void)? = nil
@@ -121,6 +128,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         self.ranksToolsThatFit = ranksToolsThatFit
         self.workingSetTurns = max(0, workingSetTurns)
         self.leavesTaskOnNewTopic = leavesTaskOnNewTopic
+        self.topicRouter = topicRouter
         self.memoryMessagePrefix = memoryMessagePrefix
         self.onAllocation = onAllocation
         self.onAssembled = onAssembled
@@ -140,10 +148,13 @@ public struct DefaultContextAssembler: ContextAssembler {
         state: AgentState,
         budget: ContextBudget
     ) async -> AssembledContext {
+        // One decision a turn, however many steps the turn takes.
+        let route = TurnBudget.current?.topicRoute ?? TopicRoute()
         let selectedTools = await self.selectTools(
             from: tools,
             state: state,
-            budget: budget
+            budget: budget,
+            route: route
         )
 
         // Guidance rides with the tools that survived, so instructions
@@ -165,7 +176,9 @@ public struct DefaultContextAssembler: ContextAssembler {
         // whole messages oldest-first and never drops the newest, so a
         // few very large recent results are beyond its reach entirely —
         // it trims the conversation down to nothing and still overflows.
-        let relevant = self.settingToolTurnsAside(in: state.messages, selected: selectedTools)
+        let relevant = self.settingToolTurnsAside(
+            in: state.messages, selected: selectedTools, routed: route.decision
+        )
         let (bounded, truncated) = self.boundToolResults(
             Self.strippingPastReasoning(from: relevant),
             limit: budget.toolResultTokenLimit
@@ -191,7 +204,8 @@ public struct DefaultContextAssembler: ContextAssembler {
             messagesDropped: history.dropped + state.messages.count - relevant.count,
             memoriesDropped: 0,
             toolResultsTruncated: truncated,
-            compactedToolNames: Self.compactedNames(selectedTools, from: tools)
+            compactedToolNames: Self.compactedNames(selectedTools, from: tools),
+            topicDecision: route.decision
         )
         self.onAllocation?(allocation)
 
@@ -328,6 +342,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     /// `rankWithWorkingSet`). `0` ranks on the latest message alone.
     private let workingSetTurns: Int
     private let leavesTaskOnNewTopic: Bool
+    private let topicRouter: (any TopicRouter)?
 
     /// Identifies the recalled-memory block so its cost is reported as
     /// memory rather than history.
@@ -505,8 +520,9 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///    tool rather than every app's.
     /// 4. The rest of this turn's matches, then the rest of the family.
     ///
-    /// A message that matches none of the task's tools and reads as
-    /// complete on its own (`FollowUpCheck`) leaves the task: it gets
+    /// A message that matches none of the task's tools and that the
+    /// `topicRouter` calls a new topic (without one, that `FollowUpCheck`
+    /// reads as complete on its own) leaves the task: it gets
     /// the plain ranking and nothing else, even if that is no tool at
     /// all (T6).
     ///
@@ -517,7 +533,8 @@ public struct DefaultContextAssembler: ContextAssembler {
     private func rankWithWorkingSet(
         _ candidates: [AnyTool],
         messages: [Message],
-        room: Int
+        room: Int,
+        route: TopicRoute
     ) async -> [AnyTool] {
         let byName = Dictionary(candidates.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         let definitions = candidates.map(\.definition)
@@ -541,13 +558,19 @@ public struct DefaultContextAssembler: ContextAssembler {
         // starts a new one: it gets the plain ranking, and the working
         // set only what room is left.
         let task = Set(working).union(family)
-        if self.leavesTaskOnNewTopic, !current.contains(where: task.contains),
-           !FollowUpCheck.couldFollowUp(
-               query,
-               task: Self.taskMessages(in: messages, turns: self.workingSetTurns),
-               knownFacts: RAGMiddleware.recalledFacts(in: messages)
-           ) {
-            return current.compactMap { byName[$0] }
+        if self.leavesTaskOnNewTopic, !current.contains(where: task.contains) {
+            let request = TopicRequest(
+                message: query,
+                exchange: Self.taskMessages(in: messages, turns: self.workingSetTurns),
+                tools: (working + family).compactMap { byName[$0]?.definition },
+                knownFacts: RAGMiddleware.recalledFacts(in: messages)
+            )
+            if let router = self.topicRouter {
+                await route.decide(request, with: router)
+            }
+            if Self.leavesTask(request, routed: route.decision) {
+                return current.compactMap { byName[$0] }
+            }
         }
         guard current.isEmpty || current.contains(where: task.contains) else {
             current.prefix(max(0, room - working.count)).forEach(add)
@@ -575,9 +598,10 @@ public struct DefaultContextAssembler: ContextAssembler {
     private func selectTools(
         from tools: [AnyTool],
         state: AgentState,
-        budget: ContextBudget
+        budget: ContextBudget,
+        route: TopicRoute
     ) async -> [AnyTool] {
-        let selected = await self.rankTools(from: tools, state: state, budget: budget)
+        let selected = await self.rankTools(from: tools, state: state, budget: budget, route: route)
         let required = self.pinnedToolNames.union(Self.invokedToolNames(in: state.messages))
         return self.fitToolShare(selected, required: required, ceiling: budget.toolTokenLimit)
     }
@@ -627,7 +651,8 @@ public struct DefaultContextAssembler: ContextAssembler {
     private func rankTools(
         from tools: [AnyTool],
         state: AgentState,
-        budget: ContextBudget
+        budget: ContextBudget,
+        route: TopicRoute
     ) async -> [AnyTool] {
         guard !tools.isEmpty else {
             return []
@@ -671,7 +696,9 @@ public struct DefaultContextAssembler: ContextAssembler {
             return requiredTools
         }
 
-        let ranked = await self.rankWithWorkingSet(candidates, messages: state.messages, room: room)
+        let ranked = await self.rankWithWorkingSet(
+            candidates, messages: state.messages, room: room, route: route
+        )
         var selected = requiredTools + ranked
 
         // Fill only when ranking had nothing to say.
@@ -818,7 +845,11 @@ extension DefaultContextAssembler {
     /// Nothing is set aside when the message could be about any of
     /// those turns, or when one of their tools is still on offer.
     /// Pinned tools don't count: they are part of every turn.
-    func settingToolTurnsAside(in messages: [Message], selected: [AnyTool]) -> [Message] {
+    func settingToolTurnsAside(
+        in messages: [Message],
+        selected: [AnyTool],
+        routed: TopicDecision?
+    ) -> [Message] {
         guard self.leavesTaskOnNewTopic, let latest = messages.lastIndex(where: { $0.role == .user }) else {
             return messages
         }
@@ -830,15 +861,22 @@ extension DefaultContextAssembler {
         let indices = Set(toolTurns.joined())
         let called = Set(indices.flatMap { messages[$0].toolCalls.map(\.name) }).subtracting(self.pinnedToolNames)
         let said = indices.sorted().map { messages[$0] }.filter { $0.role != .tool }
+        let request = TopicRequest(
+            message: messages[latest].textContent,
+            exchange: said,
+            tools: [],
+            knownFacts: RAGMiddleware.recalledFacts(in: messages)
+        )
         guard !indices.isEmpty, !selected.contains(where: { called.contains($0.name) }),
-              !FollowUpCheck.couldFollowUp(
-                  messages[latest].textContent,
-                  task: said,
-                  knownFacts: RAGMiddleware.recalledFacts(in: messages)
-              ) else {
+              Self.leavesTask(request, routed: routed) else {
             return messages
         }
         return messages.enumerated().filter { !indices.contains($0.offset) }.map(\.element)
+    }
+
+    /// The router's decision, or the word rules' when it made none.
+    private static func leavesTask(_ request: TopicRequest, routed: TopicDecision?) -> Bool {
+        (routed ?? RuleTopicRouter.decide(request)) == .newTopic
     }
 }
 

@@ -169,7 +169,8 @@ public struct ContextAllocation: Sendable, Equatable, Codable {
         messagesDropped: Int = 0,
         memoriesDropped: Int = 0,
         toolResultsTruncated: Int = 0,
-        compactedToolNames: [String] = []
+        compactedToolNames: [String] = [],
+        topicDecision: TopicDecision? = nil
     ) {
         self.systemPromptTokens = systemPromptTokens
         self.toolTokens = toolTokens
@@ -183,6 +184,7 @@ public struct ContextAllocation: Sendable, Equatable, Codable {
         self.memoriesDropped = memoriesDropped
         self.toolResultsTruncated = toolResultsTruncated
         self.compactedToolNames = compactedToolNames.isEmpty ? nil : compactedToolNames
+        self.topicDecision = topicDecision
     }
 
     // MARK: Public
@@ -230,6 +232,10 @@ public struct ContextAllocation: Sendable, Equatable, Codable {
     /// because the full ones didn't fit the tool share. `nil` when
     /// none were (and in allocations encoded before cards existed).
     public let compactedToolNames: [String]?
+
+    /// What the `TopicRouter` decided about this message (T6). `nil`
+    /// when none was asked, or it couldn't tell and word rules decided.
+    public let topicDecision: TopicDecision?
 
     /// Total input tokens the assembler believes it produced.
     public var totalTokens: Int {
