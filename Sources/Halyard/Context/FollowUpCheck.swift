@@ -71,6 +71,23 @@ enum FollowUpCheck {
         }
     }
 
+    /// Whether the words alone settle that a message is not about the
+    /// task, so no model has to be asked: thanks, small talk, or a
+    /// question a recalled fact answers. Narrower than `couldFollowUp`
+    /// being false, which is a guess.
+    static func standsAlone(_ text: String, task: [Message], knownFacts: [String]) -> Bool {
+        let words = Self.words(in: text)
+        guard !words.isEmpty else {
+            return false
+        }
+        // "Great" can also accept what the assistant offered.
+        if Self.isSmallTalk(words) || (words.allSatisfy(Self.courtesies.contains) && !Self.endsAsking(task)) {
+            return true
+        }
+        return !Self.leadIns.contains(words[0]) && !words.contains(where: Self.references.contains)
+            && Self.asksAboutUser(words) && KnownFactCheck.answers(words, from: knownFacts)
+    }
+
     /// Lowercased, with curly apostrophes straightened and other
     /// punctuation dropped.
     static func words(in text: String) -> [String] {
@@ -166,6 +183,10 @@ enum FollowUpCheck {
         guard !self.openers.contains(words[0]) else {
             return false
         }
+        return self.endsAsking(task)
+    }
+
+    private static func endsAsking(_ task: [Message]) -> Bool {
         let reply = task.last { $0.role == .assistant }?.textContent ?? ""
         return reply.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
     }

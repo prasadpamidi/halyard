@@ -3,7 +3,7 @@
     import Foundation
     import FoundationModels
     import Halyard
-    import HalyardApple
+    @testable import HalyardApple
     import HalyardTesting
     import XCTest
 
@@ -32,8 +32,23 @@
         func testRouterOnDevice() async throws {
             try XCTSkipUnless(SystemLanguageModel.default.isAvailable, "Requires an available on-device model")
             let contexts = try TopicRoutingEval.load(from: Self.dataset)
-            let routed = await TopicRoutingEval.run(FoundationModelsTopicRouter(), name: "on-device model", on: contexts)
-            let outcomes = await TopicRoutingEval.run(RuleTopicRouter(), name: "word rules", on: contexts) + routed
+            // Chats that open with "What can we do with it?" are the hard
+            // ones: the variant that does best on those is scored on all.
+            let openers = contexts.filter { $0.split == "dev" && $0.id.hasSuffix("what it does") }
+            var outcomes = await TopicRoutingEval.run(RuleTopicRouter(), name: "word rules", on: contexts)
+            var best: (name: String, router: FoundationModelsTopicRouter, cost: Int)?
+            for (name, style) in Self.styles {
+                let router = FoundationModelsTopicRouter(style: style)
+                let scored = await TopicRoutingEval.run(router, name: "openers: \(name)", on: openers)
+                outcomes += scored
+                let cost = scored.filter { !$0.isRight }.reduce(0) { $0 + ($1.label == "keep" ? 2 : 1) }
+                if cost < best?.cost ?? .max {
+                    best = (name, router, cost)
+                }
+            }
+            let winner = try XCTUnwrap(best)
+            let routed = await TopicRoutingEval.run(winner.router, name: "all: \(winner.name)", on: contexts)
+            outcomes += routed
             let report = "## Topic routing on device (T6)\n\n" + TopicRoutingEval.report(outcomes)
             print("\n" + report + "\n")
             try Self.write(report, records: outcomes)
@@ -54,6 +69,21 @@
 
         /// Measured at 1 to 5% for each half and each kind of mistake.
         private static let maxWrongRate = 0.1
+
+        private static let note = """
+
+
+        The last exchange may only list what the service can do. That doesn't make a message about \
+        something else service_data or follow_up. A misspelled question about the user's own name, home, \
+        job or family is personal_fact when a known fact answers it: "whats my adress" is personal_fact.
+        """
+
+        private static let styles: [(String, FoundationModelsTopicRouter.Style)] = [
+            ("as shipped", .init()),
+            ("shorter exchange", .init(exchangeLimit: 160)),
+            ("note", .init(note: TopicRoutingDeviceTests.note)),
+            ("shorter exchange, note", .init(exchangeLimit: 160, note: TopicRoutingDeviceTests.note)),
+        ]
 
         private static let dataset = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

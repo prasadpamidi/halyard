@@ -26,6 +26,14 @@ public struct TopicRequest: Sendable {
     public let exchange: [Message]
     public let tools: [ToolDefinition]
     public let knownFacts: [String]
+
+    /// Whether the words alone settle that the message left the task:
+    /// thanks, small talk, or a question in English that a known fact
+    /// answers. A router can answer `newTopic` without asking a model.
+    /// `false` says nothing: most new topics need the model to tell.
+    public var standsAlone: Bool {
+        FollowUpCheck.standsAlone(self.message, task: self.exchange, knownFacts: self.knownFacts)
+    }
 }
 
 // MARK: - TopicDecision
