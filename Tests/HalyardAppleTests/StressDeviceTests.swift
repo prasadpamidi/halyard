@@ -2071,7 +2071,7 @@
                                 turns: opener + [ConversationTurn(ask.user)]
                             ),
                             label: arm.name,
-                            systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + Self.defaultFirstRules,
+                            systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + Self.knownFactsRules,
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
                                 $0.leavesTaskOnNewTopic = arm.leavesTask
