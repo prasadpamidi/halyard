@@ -95,7 +95,7 @@ final class TopicRoute: @unchecked Sendable {
     func decide(
         _ request: TopicRequest,
         with router: any TopicRouter,
-        timeout: Duration = .seconds(2)
+        timeout: Duration = .seconds(3)
     ) async {
         let isFirst = self.lock.withLock {
             defer { self.asked = true }

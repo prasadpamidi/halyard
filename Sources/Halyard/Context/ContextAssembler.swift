@@ -87,7 +87,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///   - topicRouter: Decides whether a message leaves the task, once
     ///     a turn, when a tool was called in the last `workingSetTurns`
     ///     turns and the message matches none of its tools. Without one,
-    ///     when it can't tell, takes over two seconds, or the turn allows
+    ///     when it can't tell, takes over three seconds, or the turn allows
     ///     no hidden model calls (Low Power, a hot phone), English word
     ///     rules decide.
     ///   - onAllocation: Called with the breakdown after each assembly.

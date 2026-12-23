@@ -32,13 +32,25 @@
 
         func testRoutersOnDevice() async throws {
             try XCTSkipUnless(SystemLanguageModel.default.isAvailable, "Requires an available on-device model")
-            // Variants are compared on "dev" alone. The held-out servers are
-            // scored once a variant has been picked.
-            let contexts = try TopicRoutingEval.load(from: Self.dataset).filter { $0.split == "dev" }
+            // Variants are compared on "dev" alone, and only the best one is
+            // scored on the held-out servers. A lost follow-up can't be
+            // answered, so it counts twice.
+            let contexts = try TopicRoutingEval.load(from: Self.dataset)
+            let dev = contexts.filter { $0.split == "dev" }
+            let heldOut = contexts.filter { $0.split == "holdout" }
             var outcomes = await TopicRoutingEval.run(RuleTopicRouter(), name: "word rules", on: contexts)
+            var best: (name: String, prompt: Prompt, cost: Int)?
             for (name, prompt) in Self.variants {
+                let scored = await TopicRoutingEval.run(FoundationModelsTopicRouter(prompt: prompt), name: name, on: dev)
+                outcomes += scored
+                let cost = scored.filter { !$0.isRight }.reduce(0) { $0 + ($1.label == "keep" ? 2 : 1) }
+                if cost < best?.cost ?? .max {
+                    best = (name, prompt, cost)
+                }
+            }
+            if let best {
                 outcomes += await TopicRoutingEval.run(
-                    FoundationModelsTopicRouter(prompt: prompt), name: name, on: contexts
+                    FoundationModelsTopicRouter(prompt: best.prompt), name: best.name, on: heldOut
                 )
             }
             let report = "## Topic routing on device (T6)\n\n" + TopicRoutingEval.report(outcomes)
@@ -80,18 +92,38 @@
             ("writing_or_ideas", .newTopic), ("service_data", .continuesTask), ("follow_up", .continuesTask),
         ]
 
+        /// `kinds` with the lookups a service does for anyone (weather,
+        /// departures) named under "service_data", where the first version
+        /// filed them under general knowledge.
+        private static let lookups = """
+        You sort messages in a chat app. The user just used a connected service. Pick the kind of their \
+        new message. It may be in any language or misspelled.
+        personal_fact: a question about the user that a known fact answers, such as their name, home, job \
+        or family.
+        small_talk: a greeting, thanks, goodbye, or a remark to the assistant.
+        general_knowledge: a question about the world that the service's tools don't look up.
+        writing_or_ideas: asks for a text, joke, recipe, plan or ideas unrelated to the service.
+        service_data: something the service's tools can look up or change, such as this user's data, or \
+        the same lookup for another place, day or item.
+        follow_up: only makes sense after the last exchange, such as a short reply, a correction or \
+        "and the other one?".
+        """
+
         private static let variants: [(String, Prompt)] = [
-            ("needs", .needs),
-            ("needs, facts first", Prompt(
-                instructions: Prompt.needs.instructions, choices: Prompt.needs.choices, checksFactsFirst: true
+            ("says what first", Prompt(
+                instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples,
+                choices: TopicRoutingDeviceTests.kindChoices,
+                writesFirst: "What the new message asks for, in under eight words"
             )),
-            ("kinds", Prompt(instructions: TopicRoutingDeviceTests.kinds, choices: TopicRoutingDeviceTests.kindChoices)),
-            ("kinds, examples", Prompt(instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices)),
-            ("kinds, examples, facts first", Prompt(
-                instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices, checksFactsFirst: true
+            ("lookups", Prompt(
+                instructions: TopicRoutingDeviceTests.lookups + TopicRoutingDeviceTests.examples,
+                choices: TopicRoutingDeviceTests.kindChoices,
+                writesFirst: "What the new message asks for, in under eight words"
             )),
-            ("kinds, examples, says what first", Prompt(
-                instructions: TopicRoutingDeviceTests.kinds + TopicRoutingDeviceTests.examples, choices: TopicRoutingDeviceTests.kindChoices, saysWhatFirst: true
+            ("lookups, shorter", Prompt(
+                instructions: TopicRoutingDeviceTests.lookups + TopicRoutingDeviceTests.examples,
+                choices: TopicRoutingDeviceTests.kindChoices,
+                writesFirst: "What the new message asks for, in under four words"
             )),
         ]
 

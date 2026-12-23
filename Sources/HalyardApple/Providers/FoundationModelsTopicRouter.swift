@@ -49,8 +49,10 @@
             let instructions: String
             /// The answers to pick from, in the order the model sees them.
             let choices: [(answer: String, decision: TopicDecision)]
-            /// Has the model say what the message asks for before it picks.
-            var saysWhatFirst = false
+            /// Has the model write this about the message before it picks.
+            /// Naming the request first took wrong answers from 70 to 16 of
+            /// 289 with the same instructions, for 0.6 s more.
+            var writesFirst: String?
             /// First asks, without mentioning the service, whether a known
             /// fact answers the message, and leaves the service if so.
             var checksFactsFirst = false
@@ -75,7 +77,7 @@
                     from: self.prompt.choices.map(\.answer),
                     instructions: self.prompt.instructions,
                     question: Self.question(for: request),
-                    saysWhatFirst: self.prompt.saysWhatFirst
+                    writesFirst: self.prompt.writesFirst
                 )
                 return self.prompt.choices.first { $0.answer == answer }?.decision
             } catch {
@@ -124,12 +126,12 @@
             from answers: [String],
             instructions: String,
             question: String,
-            saysWhatFirst: Bool = false
+            writesFirst: String? = nil
         ) async throws -> String {
             let choice = DynamicGenerationSchema(name: "Answer", anyOf: answers)
             let session = LanguageModelSession(instructions: instructions)
             let options = FoundationModels.GenerationOptions(sampling: .greedy)
-            guard saysWhatFirst else {
+            guard let writesFirst else {
                 let schema = try GenerationSchema(root: choice, dependencies: [])
                 return try await session.respond(to: question, schema: schema, options: options)
                     .content.value(String.self)
@@ -137,7 +139,7 @@
             let root = DynamicGenerationSchema(name: "Routing", properties: [
                 DynamicGenerationSchema.Property(
                     name: "asksFor",
-                    description: "What the new message asks for, in under eight words",
+                    description: writesFirst,
                     schema: DynamicGenerationSchema(type: String.self)
                 ),
                 DynamicGenerationSchema.Property(name: "answer", schema: choice),
