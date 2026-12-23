@@ -1,4 +1,5 @@
 import Foundation
+import Halyard
 
 // MARK: - MCPContent
 
@@ -77,15 +78,19 @@ public struct MCPResourceContent: Sendable, Equatable {
 public struct MCPCallResult: Sendable, Equatable {
     // MARK: Lifecycle
 
-    public init(content: [MCPContent], isError: Bool) {
+    public init(content: [MCPContent], isError: Bool, structuredContent: JSONValue? = nil) {
         self.content = content
         self.isError = isError
+        self.structuredContent = structuredContent
     }
 
     // MARK: Public
 
     public let content: [MCPContent]
     public let isError: Bool
+    /// The result as data, if the server sent it that way. `content` is
+    /// written for the model; an MCP Apps view reads this.
+    public let structuredContent: JSONValue?
 
     /// Concatenated text from every `.text` block — the same value
     /// the legacy `callTool(...) -> String` returns.

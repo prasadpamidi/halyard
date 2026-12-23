@@ -20,7 +20,9 @@ public struct MCPToolDescriptor: Sendable, Equatable, Identifiable {
         inputSchemaJSON: String?,
         readOnlyHint: Bool? = nil,
         destructiveHint: Bool? = nil,
-        uiResourceURI: String? = nil
+        uiResourceURI: String? = nil,
+        isOfferedToModel: Bool = true,
+        isCallableByView: Bool = true
     ) {
         self.name = name
         self.description = description
@@ -28,6 +30,8 @@ public struct MCPToolDescriptor: Sendable, Equatable, Identifiable {
         self.readOnlyHint = readOnlyHint
         self.destructiveHint = destructiveHint
         self.uiResourceURI = uiResourceURI
+        self.isOfferedToModel = isOfferedToModel
+        self.isCallableByView = isCallableByView
     }
 
     // MARK: Public
@@ -42,6 +46,11 @@ public struct MCPToolDescriptor: Sendable, Equatable, Identifiable {
     /// The `ui://` view this tool's result is shown in, if the server
     /// declares one (MCP Apps). Fetch it with `MCPClient.readResource`.
     public let uiResourceURI: String?
+    /// False for a tool the server keeps for its own view (MCP Apps
+    /// `visibility`). A host must leave it out of the model's tools.
+    public let isOfferedToModel: Bool
+    /// False for a tool the server's own view may not call.
+    public let isCallableByView: Bool
 
     public var id: String {
         self.name
