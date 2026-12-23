@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-23
+
 ### Fixed
 
 - `CalculatorTool` no longer crashes the app. Apple's model writes "18% of 247", which `NSExpression` answered with an exception Swift can't catch. A parser replaces it on every platform: it reads percentages, currency signs, digit grouping, `×` and `÷`, and `min`/`max`, which the description promised and didn't work, and throws on the rest. Division by zero is now an error, not infinity, and 7006652 is no longer written as 7.00665e+06.
