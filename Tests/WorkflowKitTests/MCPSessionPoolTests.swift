@@ -15,9 +15,10 @@ import XCTest
 actor FakeMCPTransport: Transport {
     // MARK: Lifecycle
 
-    init(tally: Tally, failCalls: [Int: any Error] = [:]) {
+    init(tally: Tally, failCalls: [Int: any Error] = [:], endlessPages: Bool = false) {
         self.tally = tally
         self.failCalls = failCalls
+        self.endlessPages = endlessPages
     }
 
     // MARK: Internal
@@ -77,7 +78,7 @@ actor FakeMCPTransport: Transport {
         case "initialize":
             result = [
                 "protocolVersion": "2025-06-18",
-                "capabilities": ["tools": [:] as [String: Any]],
+                "capabilities": ["tools": [:] as [String: Any], "resources": [:] as [String: Any]],
                 "serverInfo": ["name": "fake", "version": "1.0"],
             ]
         case "tools/list":
@@ -85,8 +86,29 @@ actor FakeMCPTransport: Transport {
                 "name": "echo",
                 "description": "Echo input.",
                 "inputSchema": ["type": "object"] as [String: Any],
+                "_meta": ["ui": ["resourceUri": "ui://echo/card"]],
             ]
             result = ["tools": [echo]]
+        case "resources/list":
+            if let failure = self.failCalls[self.tally.call()] {
+                throw failure
+            }
+            let params = object["params"] as? [String: Any]
+            result = self.endlessPages || params?["cursor"] == nil
+                ? [
+                    "resources": [[
+                        "uri": "ui://echo/card", "name": "Card", "mimeType": "text/html;profile=mcp-app",
+                    ]],
+                    "nextCursor": "2",
+                ]
+                : ["resources": [["uri": "file://data.csv", "name": "Data", "mimeType": "text/csv"]]]
+        case "resources/read":
+            if let failure = self.failCalls[self.tally.call()] {
+                throw failure
+            }
+            result = ["contents": [[
+                "uri": "ui://echo/card", "mimeType": "text/html;profile=mcp-app", "text": "<h1>hi</h1>",
+            ]]]
         case "tools/call":
             let number = self.tally.call()
             if let failure = self.failCalls[number] {
@@ -116,6 +138,7 @@ actor FakeMCPTransport: Transport {
     private let tally: Tally
     /// Call number (from 1, across transports) → the error its send
     /// throws, as the HTTP transport throws.
+    private let endlessPages: Bool
     private let failCalls: [Int: any Error]
     private var continuation: AsyncThrowingStream<Data, any Swift.Error>.Continuation?
 }

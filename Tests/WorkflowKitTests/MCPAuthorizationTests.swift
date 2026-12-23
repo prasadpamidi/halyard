@@ -29,6 +29,21 @@ final class MCPAuthorizationTests: XCTestCase {
         XCTAssertEqual(tokens.all, ["old", "new"])
     }
 
+    /// Resources go the same way as tools.
+    func testNewCredentialRetriesResourceCallsOnce() async throws {
+        let listTokens = Tokens()
+        let listing = Self.client(refusals: [Self.expired], tokens: listTokens) { _ in .bearer("new") }
+        let resources = try await listing.listResources()
+        XCTAssertEqual(resources.count, 2)
+        XCTAssertEqual(listTokens.all, ["old", "new"])
+
+        let readTokens = Tokens()
+        let reading = Self.client(refusals: [Self.expired], tokens: readTokens) { _ in .bearer("new") }
+        let contents = try await reading.readResource(uri: "ui://echo/card")
+        XCTAssertEqual(contents.first?.text, "<h1>hi</h1>")
+        XCTAssertEqual(readTokens.all, ["old", "new"])
+    }
+
     /// A token refused twice isn't tried a third time.
     func testSecondRefusalFails() async throws {
         let tokens = Tokens()

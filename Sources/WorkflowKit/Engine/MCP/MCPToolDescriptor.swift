@@ -19,13 +19,15 @@ public struct MCPToolDescriptor: Sendable, Equatable, Identifiable {
         description: String?,
         inputSchemaJSON: String?,
         readOnlyHint: Bool? = nil,
-        destructiveHint: Bool? = nil
+        destructiveHint: Bool? = nil,
+        uiResourceURI: String? = nil
     ) {
         self.name = name
         self.description = description
         self.inputSchemaJSON = inputSchemaJSON
         self.readOnlyHint = readOnlyHint
         self.destructiveHint = destructiveHint
+        self.uiResourceURI = uiResourceURI
     }
 
     // MARK: Public
@@ -37,6 +39,9 @@ public struct MCPToolDescriptor: Sendable, Equatable, Identifiable {
     public let readOnlyHint: Bool?
     /// The server's `annotations.destructiveHint`, if it sent one.
     public let destructiveHint: Bool?
+    /// The `ui://` view this tool's result is shown in, if the server
+    /// declares one (MCP Apps). Fetch it with `MCPClient.readResource`.
+    public let uiResourceURI: String?
 
     public var id: String {
         self.name
