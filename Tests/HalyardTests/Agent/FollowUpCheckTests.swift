@@ -63,7 +63,51 @@ struct FollowUpCheckTests {
         #expect(await Self.offered(messages: messages).isEmpty)
     }
 
+    @Test("A new topic is answered without the server's turns; a follow-up gets them back")
+    func historyOnNewTopic() async {
+        let small: [Message] = [.user("I like jazz"), .assistant("Noted.")]
+        let asked = small + Self.used + [.user("Tell me a fun fact")]
+        #expect(await Self.request(asked).map(\.textContent) == ["I like jazz", "Noted.", "Tell me a fun fact"])
+
+        let back = asked + [.assistant("Honey never spoils."), .user("Did I hit my water goal today?")]
+        #expect(await Self.request(back).count == back.count)
+
+        // Too old for the working set, but the message is about it.
+        let chatter = (0..<4).flatMap { _ in [Message.user("Tell me a joke"), .assistant("A joke.")] }
+        let late = Self.used + chatter + [.user("Explain how fasting works")]
+        #expect(await Self.request(late).count == late.count)
+    }
+
+    @Test("Without tool steps, what was said stays and no result is left without its call")
+    func toolStepsAside() async {
+        // As FoundationModels turns are saved: text and calls together,
+        // the results after.
+        let messages: [Message] = [
+            .user("What all can we do with Niora?"),
+            .assistant("Quite a lot.", toolCalls: [ToolCall(id: "1", name: "niora__niora_explore", arguments: .object([:]))]),
+            .tool(callId: "1", text: ConversationFixtures.gatewayCapabilities),
+            .user("Tell me a fun fact"),
+        ]
+        let request = await Self.request(messages, history: .withoutToolSteps)
+        #expect(request.map(\.textContent) == ["What all can we do with Niora?", "Quite a lot.", "Tell me a fun fact"])
+        #expect(request.flatMap(\.toolCalls).isEmpty)
+    }
+
     // MARK: Private
+
+    private static func request(_ messages: [Message], history: NewTopicHistory = .withoutToolTurns) async -> [Message] {
+        let assembled = await DefaultContextAssembler(
+            unrankedFillLimit: 0,
+            ranksToolsThatFit: true,
+            newTopicHistory: history
+        ).assemble(
+            systemPrompt: nil,
+            tools: ConversationFixtures.gatewayServer.map { AnyTool(definition: $0.definition, invoke: { _, _ in .null }) },
+            state: AgentState(messages: messages),
+            budget: ContextBudget(total: 8192, reservedForOutput: 1024, maxTools: 10)
+        )
+        return assembled.messages.filter { $0.role != .system }
+    }
 
     private static let used: [Message] = [
         .user("What all can we do with Niora?"),

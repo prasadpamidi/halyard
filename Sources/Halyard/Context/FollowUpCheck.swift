@@ -104,7 +104,9 @@ enum FollowUpCheck {
         "it", "it's", "its", "that", "that's", "this", "these", "those", "them", "they", "their", "there", "one",
         "ones",
         "same", "again", "more", "another", "other", "others", "else", "instead", "only", "both", "either", "rest",
-        "next", "previous", "earlier", "above", "first", "second", "third", "last", "latest", "too",
+        "next", "previous", "earlier", "above", "result", "results", "data", "summary", "list", "first", "second",
+        "third",
+        "last", "latest", "too",
         "today", "tomorrow", "yesterday", "tonight", "weekend", "week", "month",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     ]

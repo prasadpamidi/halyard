@@ -82,6 +82,9 @@ public struct DefaultContextAssembler: ContextAssembler {
     ///     its own ("How are you doing", "Tell me a joke") leave the
     ///     working set behind (T6). On by default; off keeps the working
     ///     set whatever the message says.
+    ///   - newTopicHistory: What such a message sees of the earlier turns
+    ///     that called tools. The saved history is never changed, so a
+    ///     later follow-up gets them back.
     ///   - onAllocation: Called with the breakdown after each assembly.
     ///
     ///     Without this the accounting is computed and discarded, which
@@ -108,6 +111,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         ranksToolsThatFit: Bool = false,
         workingSetTurns: Int = 3,
         dropsToolsOnNewTopic: Bool = true,
+        newTopicHistory: NewTopicHistory = .withoutToolTurns,
         memoryMessagePrefix: String? = nil,
         onAllocation: (@Sendable (ContextAllocation) -> Void)? = nil,
         onAssembled: (@Sendable (AssembledContext) -> Void)? = nil
@@ -119,6 +123,7 @@ public struct DefaultContextAssembler: ContextAssembler {
         self.ranksToolsThatFit = ranksToolsThatFit
         self.workingSetTurns = max(0, workingSetTurns)
         self.dropsToolsOnNewTopic = dropsToolsOnNewTopic
+        self.newTopicHistory = newTopicHistory
         self.memoryMessagePrefix = memoryMessagePrefix
         self.onAllocation = onAllocation
         self.onAssembled = onAssembled
@@ -163,8 +168,9 @@ public struct DefaultContextAssembler: ContextAssembler {
         // whole messages oldest-first and never drops the newest, so a
         // few very large recent results are beyond its reach entirely —
         // it trims the conversation down to nothing and still overflows.
+        let relevant = self.settingToolTurnsAside(in: state.messages, selected: selectedTools)
         let (bounded, truncated) = self.boundToolResults(
-            Self.strippingPastReasoning(from: state.messages),
+            Self.strippingPastReasoning(from: relevant),
             limit: budget.toolResultTokenLimit
         )
         let history = self.windowMessages(bounded, limit: remaining)
@@ -185,7 +191,7 @@ public struct DefaultContextAssembler: ContextAssembler {
             toolsOffered: tools.count,
             toolsSelected: selectedTools.count,
             selectedToolNames: selectedTools.map(\.name),
-            messagesDropped: history.dropped,
+            messagesDropped: history.dropped + state.messages.count - relevant.count,
             memoriesDropped: 0,
             toolResultsTruncated: truncated,
             compactedToolNames: Self.compactedNames(selectedTools, from: tools)
@@ -345,6 +351,7 @@ public struct DefaultContextAssembler: ContextAssembler {
     /// `rankWithWorkingSet`). `0` ranks on the latest message alone.
     private let workingSetTurns: Int
     private let dropsToolsOnNewTopic: Bool
+    private let newTopicHistory: NewTopicHistory
 
     /// Identifies the recalled-memory block so its cost is reported as
     /// memory rather than history.
@@ -793,6 +800,62 @@ public struct DefaultContextAssembler: ContextAssembler {
             dropped: trimmed.dropped,
             tokens: trimmed.messages.reduce(0) { $0 + cost($1) }
         )
+    }
+}
+
+// MARK: - NewTopicHistory
+
+/// What a message about something new sees of the earlier turns that
+/// called tools (T6).
+public enum NewTopicHistory: Sendable {
+    /// All of them.
+    case everything
+    /// What was said, without the calls and their results.
+    case withoutToolSteps
+    /// None of them: the question, the calls and the answer all go.
+    case withoutToolTurns
+}
+
+extension DefaultContextAssembler {
+    /// The messages a new topic is answered from.
+    ///
+    /// Not offering a server's tools wasn't enough on device: with the
+    /// exchange about the server still in view, the model said "Niora
+    /// doesn't provide fun facts" and wouldn't name Japan's capital, 8
+    /// times in 15, and never in chats without the exchange.
+    ///
+    /// Nothing is set aside when the message could be about any of
+    /// those turns, or when one of their tools is still on offer.
+    /// Pinned tools don't count: they are part of every turn.
+    func settingToolTurnsAside(in messages: [Message], selected: [AnyTool]) -> [Message] {
+        guard self.dropsToolsOnNewTopic, self.newTopicHistory != .everything,
+              let latest = messages.lastIndex(where: { $0.role == .user }) else {
+            return messages
+        }
+        let toolTurns = ConversationTurns.turns(in: messages).filter { turn in
+            (turn.first ?? latest) < latest && turn.contains { index in
+                messages[index].toolCalls.contains { !self.pinnedToolNames.contains($0.name) }
+            }
+        }
+        let indices = Set(toolTurns.joined())
+        let called = Set(indices.flatMap { messages[$0].toolCalls.map(\.name) }).subtracting(self.pinnedToolNames)
+        let said = indices.sorted().map { messages[$0] }.filter { $0.role != .tool }
+        guard !indices.isEmpty, !selected.contains(where: { called.contains($0.name) }),
+              !FollowUpCheck.couldFollowUp(messages[latest].textContent, task: said) else {
+            return messages
+        }
+        return messages.enumerated().compactMap { index, message in
+            guard indices.contains(index) else {
+                return message
+            }
+            guard self.newTopicHistory == .withoutToolSteps, message.role != .tool else {
+                return nil
+            }
+            guard !message.toolCalls.isEmpty else {
+                return message
+            }
+            return message.textContent.isEmpty ? nil : .assistant(message.textContent)
+        }
     }
 }
 

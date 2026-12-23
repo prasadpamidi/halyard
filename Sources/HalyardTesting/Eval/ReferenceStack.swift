@@ -214,6 +214,8 @@ public struct ReferenceStackConfiguration: Sendable {
     /// `DefaultContextAssembler(dropsToolsOnNewTopic:)`: a message that
     /// stands on its own leaves the last task's tools behind (T6).
     public var dropsToolsOnNewTopic = true
+    /// `DefaultContextAssembler(newTopicHistory:)` (T6).
+    public var newTopicHistory = NewTopicHistory.withoutToolTurns
     public var systemPrompt: String
     /// Guards the scripted model as `FoundationModelsProvider` guards
     /// the real one: a turn whose model call runs away is sent again,
@@ -441,6 +443,7 @@ public enum ReferenceStack {
                     unrankedFillLimit: configuration.unrankedFillLimit,
                     ranksToolsThatFit: configuration.ranksToolsThatFit,
                     dropsToolsOnNewTopic: configuration.dropsToolsOnNewTopic,
+                    newTopicHistory: configuration.newTopicHistory,
                     memoryMessagePrefix: Self.memoryPrefix,
                     onAllocation: { probe.recordAllocation($0) }
                 )

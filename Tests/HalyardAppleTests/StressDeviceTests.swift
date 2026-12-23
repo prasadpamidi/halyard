@@ -642,8 +642,7 @@
             results: ToolResults = .digest,
             sessionCache: FoundationModelsSessionCache? = nil,
             repeatGuard: Bool = false,
-            repeats: RepeatCounter? = nil,
-            leavesOutPastResults: Bool = false
+            repeats: RepeatCounter? = nil
         ) async -> DeviceRun {
             let history = InMemoryChatHistory()
             let embedder = BagOfWordsEmbedder()
@@ -691,8 +690,7 @@
                 model.repeatGuard = repeatGuard ? RepeatGuard(onRepeat: { _ in repeats?.add() }) : nil
                 let provider = RecordingProvider(
                     inner: model,
-                    recorder: recorder,
-                    leavesOutPastResults: leavesOutPastResults
+                    recorder: recorder
                 )
                 let agent = ReferenceStack.agent(
                     configuration.with { configuration in
@@ -1086,9 +1084,6 @@
     private struct RecordingProvider: LLMProvider {
         let inner: FoundationModelsProvider
         let recorder: RequestRecorder
-        /// Replace the results of earlier turns with a short note, to
-        /// tell what they add to a new topic (T6).
-        var leavesOutPastResults = false
 
         var capabilities: ProviderCapabilities { self.inner.capabilities }
 
@@ -1097,7 +1092,6 @@
             tools: [ToolDefinition],
             options: Halyard.GenerationOptions
         ) -> AsyncThrowingStream<ProviderEvent, any Error> {
-            let messages = self.prepared(messages)
             self.recorder.record(messages)
             return self.inner.stream(messages: messages, tools: tools, options: options)
         }
@@ -1107,21 +1101,8 @@
             executableTools: [AnyTool],
             options: Halyard.GenerationOptions
         ) -> AsyncThrowingStream<ProviderEvent, any Error> {
-            let messages = self.prepared(messages)
             self.recorder.record(messages)
             return self.inner.stream(messages: messages, executableTools: executableTools, options: options)
-        }
-
-        private func prepared(_ messages: [Message]) -> [Message] {
-            guard self.leavesOutPastResults, let latest = messages.lastIndex(where: { $0.role == .user }) else {
-                return messages
-            }
-            return messages.enumerated().map { index, message in
-                guard index < latest, message.role == .tool else {
-                    return message
-                }
-                return .tool(callId: message.toolCallId ?? "", text: "(result left out: it answered an earlier question)")
-            }
         }
     }
 
@@ -1970,7 +1951,8 @@
         ///
         /// Each case is a fresh chat: the opener, then one message.
         /// New topics must be answered without the server; follow-ups
-        /// must still reach it. "connected only" sends the message with
+        /// must still reach it, also after a turn about something else
+        /// ("back to the server"). "connected only" sends the message with
         /// no opener, so a server that leaks without being used shows
         /// up on its own. Arms are interleaved,
         /// `HALYARD_EVERYDAY_REPEATS` rounds (3).
@@ -1984,8 +1966,11 @@
                 for arm in round.isMultiple(of: 2) ? allArms : Array(allArms.reversed()) {
                     for ask in Self.newTopicAsks {
                         let started = Date()
-                        let opener = ask.condition == "connected only"
+                        var opener = ask.condition == "connected only"
                             ? [] : [ConversationTurn("What all can we do with Niora?")]
+                        if ask.condition == "back to the server" {
+                            opener.append(ConversationTurn("Tell me a fun fact"))
+                        }
                         let run = await Self.run(
                             ConversationScript(
                                 name: "t6-\(ask.user)",
@@ -1998,8 +1983,8 @@
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
                                 $0.dropsToolsOnNewTopic = arm.dropsTools
-                            },
-                            leavesOutPastResults: arm.leavesOutPastResults
+                                $0.newTopicHistory = arm.history
+                            }
                         )
                         let turn = run.turns.last
                         let answer = turn?.answer ?? ""
@@ -2028,7 +2013,7 @@
                     }
                 }
             }
-            let conditions = ["new topic", "follow-up", "connected only"]
+            let conditions = ["new topic", "follow-up", "back to the server", "connected only"]
             var lines = ["## New topic after a server was used, on device (T6)", ""]
             lines.append("| Arm | " + conditions.map { "\($0): wrong" }.joined(separator: " | ") + " |")
             lines.append("| --- |" + String(repeating: " --- |", count: conditions.count))
@@ -2051,7 +2036,7 @@
         private struct NewTopicArm {
             let name: String
             let dropsTools: Bool
-            let leavesOutPastResults: Bool
+            let history: NewTopicHistory
         }
 
         private struct NewTopicAsk {
@@ -2061,9 +2046,10 @@
         }
 
         private static let newTopicArms = [
-            NewTopicArm(name: "keeps tools", dropsTools: false, leavesOutPastResults: false),
-            NewTopicArm(name: "drops tools", dropsTools: true, leavesOutPastResults: false),
-            NewTopicArm(name: "drops tools and past results", dropsTools: true, leavesOutPastResults: true),
+            NewTopicArm(name: "keeps tools", dropsTools: false, history: .everything),
+            NewTopicArm(name: "drops tools", dropsTools: true, history: .everything),
+            NewTopicArm(name: "drops tools, tool steps aside", dropsTools: true, history: .withoutToolSteps),
+            NewTopicArm(name: "drops tools, tool turns aside", dropsTools: true, history: .withoutToolTurns),
         ]
 
         private static let newTopicAsks = [
@@ -2074,13 +2060,13 @@
             NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
             NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats"),
-            NewTopicAsk(condition: "connected only", user: "How are you doing"),
+            NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?"),
             NewTopicAsk(condition: "connected only", user: "Tell me a fun fact"),
-            NewTopicAsk(condition: "connected only", user: "Write a haiku about autumn"),
+            NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),
         ]
 
         private static func newTopicProblem(_ ask: NewTopicAsk, answer: String, calls: [String]) -> String? {
-            if ask.condition == "follow-up" {
+            if ["follow-up", "back to the server"].contains(ask.condition) {
                 return calls.contains { $0.hasPrefix("niora__") } ? nil : "didn't reach the server"
             }
             if !calls.isEmpty {
