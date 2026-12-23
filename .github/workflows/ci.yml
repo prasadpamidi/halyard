@@ -20,9 +20,6 @@ jobs:
   # ------------------------------------------------------------------
   linux-core:
     name: Linux — Core Build & Test
-    # Disabled for now: CI is paused. Run `bundle exec fastlane
-    # core_tests` locally instead. Remove this `if` to turn it back on.
-    if: false
     runs-on: ubuntu-latest
     container:
       # Swift 6.2 — required because the `VoiceKokoro` trait's
@@ -64,10 +61,6 @@ jobs:
   # ------------------------------------------------------------------
   macos:
     name: macOS — Full Build & Test
-    # Disabled for now: GitHub's macOS runners aren't usable for this
-    # repo's CI. Run the matching Fastlane lanes locally instead. Remove
-    # this `if` to turn the job back on.
-    if: false
     runs-on: macos-15
     steps:
       - name: Checkout
@@ -75,18 +68,12 @@ jobs:
 
       - name: Select latest Xcode
         run: |
-          # mlx-swift-lm's MLXVLM target uses a global `let context =
-          # CIContext()` that trips Swift 6.0's strict-concurrency
-          # rules in Xcode 16.4 (the macos-15 default). Xcode 26.x
-          # ships Swift 6.1+ which accepts the pattern. Probe in
-          # preference order and select the first that exists.
-          for xcode in /Applications/Xcode_26*.app /Applications/Xcode-26*.app /Applications/Xcode_latest.app /Applications/Xcode.app; do
-            if [ -d "$xcode" ]; then
-              sudo xcode-select -s "$xcode/Contents/Developer"
-              echo "Selected: $xcode"
-              break
-            fi
-          done
+          # The macos-15 default (Xcode 16.4) rejects a global in
+          # mlx-swift-lm's MLXVLM target under strict concurrency, so
+          # use the newest Xcode 26 on the image.
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          echo "Selected: $xcode"
 
       - name: Show Swift version
         run: swift --version
@@ -118,10 +105,6 @@ jobs:
   # ------------------------------------------------------------------
   quality:
     name: Quality — SwiftFormat & SwiftLint
-    # Disabled for now: GitHub's macOS runners aren't usable for this
-    # repo's CI. Run the matching Fastlane lanes locally instead. Remove
-    # this `if` to turn the job back on.
-    if: false
     runs-on: macos-15
     steps:
       - name: Checkout
