@@ -30,8 +30,11 @@ import Halyard
 public actor CalendarRemindersCapability: Capability {
     // MARK: Lifecycle
 
-    public init(backend: any CalendarBackend) {
+    /// - Parameter timeZone: The zone dates are written in. A model reads
+    ///   the day off the text, so UTC would put an evening on the wrong day.
+    public init(backend: any CalendarBackend, timeZone: TimeZone = .autoupdatingCurrent) {
         self.backend = backend
+        self.timeZone = timeZone
     }
 
     // MARK: Public
@@ -95,42 +98,8 @@ public actor CalendarRemindersCapability: Capability {
     }()
 
     private let backend: any CalendarBackend
+    private let timeZone: TimeZone
     private var didRequestAccess = false
-
-    // MARK: - Encoding helpers
-
-    private static func encodeEvent(_ event: CalendarEvent) -> JSONValue {
-        var object: [String: JSONValue] = [
-            "title": .string(event.title),
-            "start": .string(Self.formatISO8601(event.start)),
-            "end": .string(Self.formatISO8601(event.end)),
-            "isAllDay": .bool(event.isAllDay),
-        ]
-        if let location = event.location {
-            object["location"] = .string(location)
-        }
-        if let notes = event.notes {
-            object["notes"] = .string(notes)
-        }
-        if let calendar = event.calendar {
-            object["calendar"] = .string(calendar)
-        }
-        return .object(object)
-    }
-
-    private static func encodeReminder(_ reminder: CalendarReminder) -> JSONValue {
-        var object: [String: JSONValue] = [
-            "title": .string(reminder.title),
-            "isCompleted": .bool(reminder.isCompleted),
-        ]
-        if let due = reminder.dueDate {
-            object["dueDate"] = .string(Self.formatISO8601(due))
-        }
-        if let list = reminder.list {
-            object["list"] = .string(list)
-        }
-        return .object(object)
-    }
 
     private static func todayBounds() -> (start: Date, end: Date) {
         let calendar = Calendar.current
@@ -141,10 +110,6 @@ public actor CalendarRemindersCapability: Capability {
         // right day.
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400)
         return (start, end)
-    }
-
-    private static func formatISO8601(_ date: Date) -> String {
-        self.iso8601Formatter.string(from: date)
     }
 
     private static func parseISO8601(_ string: String) -> Date? {
@@ -208,6 +173,45 @@ public actor CalendarRemindersCapability: Capability {
         return false
     }
 
+    // MARK: - Encoding helpers
+
+    private func encodeEvent(_ event: CalendarEvent) -> JSONValue {
+        var object: [String: JSONValue] = [
+            "title": .string(event.title),
+            "start": .string(self.formatISO8601(event.start)),
+            "end": .string(self.formatISO8601(event.end)),
+            "isAllDay": .bool(event.isAllDay),
+        ]
+        if let location = event.location {
+            object["location"] = .string(location)
+        }
+        if let notes = event.notes {
+            object["notes"] = .string(notes)
+        }
+        if let calendar = event.calendar {
+            object["calendar"] = .string(calendar)
+        }
+        return .object(object)
+    }
+
+    private func encodeReminder(_ reminder: CalendarReminder) -> JSONValue {
+        var object: [String: JSONValue] = [
+            "title": .string(reminder.title),
+            "isCompleted": .bool(reminder.isCompleted),
+        ]
+        if let due = reminder.dueDate {
+            object["dueDate"] = .string(self.formatISO8601(due))
+        }
+        if let list = reminder.list {
+            object["list"] = .string(list)
+        }
+        return .object(object)
+    }
+
+    private func formatISO8601(_ date: Date) -> String {
+        ISO8601DateFormatter.string(from: date, timeZone: self.timeZone, formatOptions: [.withInternetDateTime])
+    }
+
     /// One-shot per actor lifetime. Subsequent calls return
     /// immediately — re-asking the system every time is both
     /// noisy and pointless once the user has answered.
@@ -226,7 +230,7 @@ public actor CalendarRemindersCapability: Capability {
     private func handleEventsToday() async throws -> JSONValue {
         let (start, end) = Self.todayBounds()
         let events = try await self.backend.events(start: start, end: end)
-        return .array(events.map(Self.encodeEvent))
+        return .array(events.map(self.encodeEvent))
     }
 
     private func handleEventsBetween(arguments: [String: JSONValue]) async throws -> JSONValue {
@@ -242,14 +246,14 @@ public actor CalendarRemindersCapability: Capability {
             )
         }
         let events = try await self.backend.events(start: start, end: end)
-        return .array(events.map(Self.encodeEvent))
+        return .array(events.map(self.encodeEvent))
     }
 
     private func handleUpcomingReminders(arguments: [String: JSONValue]) async throws -> JSONValue {
         let limit = Self.optionalIntArg("limit", from: arguments) ?? Self.defaultReminderLimit
         let clamped = max(1, min(limit, Self.maxReminderLimit))
         let reminders = try await self.backend.upcomingReminders(limit: clamped)
-        return .array(reminders.map(Self.encodeReminder))
+        return .array(reminders.map(self.encodeReminder))
     }
 
     private func handleCreateEvent(arguments: [String: JSONValue]) async throws -> JSONValue {
@@ -276,7 +280,7 @@ public actor CalendarRemindersCapability: Capability {
             calendarName: calendarName,
             isAllDay: isAllDay
         )
-        return Self.encodeEvent(created)
+        return self.encodeEvent(created)
     }
 
     private func handleCreateReminder(arguments: [String: JSONValue]) async throws -> JSONValue {
@@ -302,6 +306,6 @@ public actor CalendarRemindersCapability: Capability {
             notes: notes,
             listName: listName
         )
-        return Self.encodeReminder(created)
+        return self.encodeReminder(created)
     }
 }

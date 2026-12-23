@@ -67,6 +67,38 @@ struct CalendarRemindersCapabilityTests {
         #expect(first["isAllDay"] == .bool(false))
     }
 
+    /// A model reads the day off the text: 5 PM in Los Angeles written in
+    /// UTC is the next day, and a reminder came back a day late.
+    @Test
+    func datesAreWrittenInTheUsersTimeZone() async throws {
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let due = try #require(ISO8601DateFormatter().date(from: "2026-12-30T01:00:00Z"))
+        let backend = InMemoryCalendarBackend(
+            events: [CalendarEvent(title: "Call", start: due, end: due.addingTimeInterval(1800))],
+            reminders: [CalendarReminder(title: "Rewards", dueDate: due)]
+        )
+        let capability = CalendarRemindersCapability(backend: backend, timeZone: zone)
+
+        let reminders = try await capability.call(method: "upcomingReminders", arguments: [:], context: Self.context())
+        guard case let .array(items) = reminders, case let .object(reminder)? = items.first else {
+            Issue.record("Expected a reminder, got \(reminders)")
+            return
+        }
+        #expect(reminder["dueDate"] == .string("2026-12-29T17:00:00-08:00"))
+
+        // What it writes, it also reads.
+        let events = try await capability.call(
+            method: "eventsBetween",
+            arguments: ["start": .string("2026-12-29T16:00:00-08:00"), "end": .string("2026-12-29T18:00:00-08:00")],
+            context: Self.context()
+        )
+        guard case let .array(found) = events, case let .object(event)? = found.first else {
+            Issue.record("Expected an event, got \(events)")
+            return
+        }
+        #expect(event["start"] == .string("2026-12-29T17:00:00-08:00"))
+    }
+
     @Test
     func eventsBetweenRejectsInvalidWindow() async {
         let capability = CalendarRemindersCapability(backend: InMemoryCalendarBackend())

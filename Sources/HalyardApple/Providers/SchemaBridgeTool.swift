@@ -30,7 +30,9 @@
     /// as a field rather than writing JSON into a string.
     ///
     /// Each call is reported through `yieldEvent` as
-    /// `toolCallExecuted`, like the other typed bridges. A tool that
+    /// `toolCallExecuted`, like the other typed bridges. An object whose
+    /// schema names no fields is generated as a list of names and values,
+    /// and the tool still gets the object. A tool that
     /// throws is reported as failed and the error thrown on. A schema that
     /// FoundationModels refuses falls back to one `argumentsJSON`
     /// string, which the call decodes against the input schema.
@@ -133,7 +135,10 @@
                 case .failure: .object([:])
                 }
             }
-            return value
+            guard case let .object(fields) = value, case let .object(properties, _, _, _) = schema else {
+                return value
+            }
+            return .object(Self.restored(fields, properties: properties))
         }
 
         /// The top-level arguments, every one optional to the model.
@@ -149,9 +154,16 @@
             guard case let .object(properties, required, description, _) = schema else {
                 return self.dynamicSchema(for: schema, name: name)
             }
-            let fields = properties.keys.sorted().map { key in
+            // The model fills fields in this order. What goes in a free-form
+            // field depends on the others: which action these are for.
+            let names = properties.keys.sorted()
+            let ordered = names.filter { !Self.isFreeForm(properties[$0] ?? .null) }
+                + names.filter { Self.isFreeForm(properties[$0] ?? .null) }
+            let fields = ordered.map { key in
                 let property = properties[key] ?? .null
-                let note = required.contains(key) ? Self.requiredNote : Self.optionalNote
+                let note = Self.isFreeForm(property)
+                    ? Self.freeFormNote
+                    : required.contains(key) ? Self.requiredNote : Self.optionalNote
                 return DynamicGenerationSchema.Property(
                     name: key,
                     description: [Self.description(of: property), note].compactMap(\.self).joined(separator: " "),
@@ -179,6 +191,8 @@
                 return DynamicGenerationSchema(type: Bool.self)
             case let .array(items, _):
                 return DynamicGenerationSchema(arrayOf: Self.dynamicSchema(for: items, name: name + "Item"))
+            case .object where self.isFreeForm(schema):
+                return self.namedValues(name: name)
             case let .object(properties, required, description, _):
                 let fields = properties.keys.sorted().map { key in
                     let property = properties[key] ?? .null
@@ -186,11 +200,17 @@
                         name: key,
                         description: Self.description(of: property),
                         schema: Self.dynamicSchema(for: property, name: name + "_" + Self.typeName(key)),
-                        isOptional: !required.contains(key)
+                        isOptional: !required.contains(key) || Self.isNullable(property)
                     )
                 }
                 return DynamicGenerationSchema(name: name, description: description, properties: fields)
-            case let .oneOf(choices), let .anyOf(choices):
+            case let .oneOf(all), let .anyOf(all):
+                // "or null" means the field can be left out. Offered as a
+                // choice, null could only be a string.
+                let choices = all.filter { $0 != .null }
+                if choices.count == 1 {
+                    return Self.dynamicSchema(for: choices[0], name: name)
+                }
                 return DynamicGenerationSchema(
                     name: name,
                     anyOf: choices.enumerated().map { index, choice in
@@ -207,9 +227,97 @@
         private static let requiredNote =
             "Required. Use only a value the user gave; if they haven't, leave it out and do not guess."
         private static let optionalNote = "Optional. Leave it out unless the user gave it."
+        /// "Leave it out" here loses the dates and limits another tool's
+        /// answer said to send.
+        private static let freeFormNote =
+            "The fields to send, each with its name and value. Fill in every field the request needs."
 
         private let tool: AnyTool
         private let yieldEvent: @Sendable (ProviderEvent) -> Void
+
+        /// Whether `schema` is an object that doesn't say what goes in it,
+        /// as in "arguments for the action you picked". Built as written
+        /// it has no fields, so the model could only send `{}`.
+        private static func isFreeForm(_ schema: JSONSchema) -> Bool {
+            switch schema {
+            case let .object(properties, _, _, _):
+                return properties.isEmpty
+            case let .oneOf(all), let .anyOf(all):
+                let choices = all.filter { $0 != .null }
+                return choices.count == 1 && Self.isFreeForm(choices[0])
+            default:
+                return false
+            }
+        }
+
+        private static func isNullable(_ schema: JSONSchema) -> Bool {
+            switch schema {
+            case let .oneOf(choices), let .anyOf(choices):
+                choices.contains(.null)
+            default:
+                schema == .null
+            }
+        }
+
+        /// A list of names and values. The device model filled this with
+        /// the right fields; asked for the object as a JSON string, it
+        /// stopped at the first quote inside it.
+        private static func namedValues(name: String) -> DynamicGenerationSchema {
+            let value = DynamicGenerationSchema(name: name + "_Value", anyOf: [
+                DynamicGenerationSchema(type: Int.self),
+                DynamicGenerationSchema(type: Double.self),
+                DynamicGenerationSchema(type: Bool.self),
+                DynamicGenerationSchema(type: String.self),
+            ])
+            return DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(name: name + "_Field", properties: [
+                DynamicGenerationSchema.Property(
+                    name: "name", description: "The field's name.", schema: DynamicGenerationSchema(type: String.self)
+                ),
+                DynamicGenerationSchema.Property(name: "value", description: "The field's value.", schema: value),
+            ]))
+        }
+
+        private static func restored(
+            _ fields: [String: JSONValue],
+            properties: [String: JSONSchema]
+        ) -> [String: JSONValue] {
+            fields.reduce(into: [:]) { result, field in
+                result[field.key] = properties[field.key].map { Self.restored(field.value, schema: $0) } ?? field.value
+            }
+        }
+
+        /// `value` with each list `namedValues` asked for turned back into
+        /// the object the tool expects.
+        private static func restored(_ value: JSONValue, schema: JSONSchema) -> JSONValue {
+            switch (schema, value) {
+            case let (.object(properties, _, _, _), .object(fields)) where !properties.isEmpty:
+                .object(Self.restored(fields, properties: properties))
+            case let (.object(properties, _, _, _), .array(items)) where properties.isEmpty:
+                Self.object(fromNamedValues: items) ?? value
+            case let (.array(itemSchema, _), .array(items)):
+                .array(items.map { Self.restored($0, schema: itemSchema) })
+            case let (.oneOf(choices), _), let (.anyOf(choices), _):
+                // The choice the model took is the one that changes it.
+                choices.lazy.map { Self.restored(value, schema: $0) }.first { $0 != value } ?? value
+            case let (.allOf(parts), _):
+                Self.restored(value, schema: Self.merged(parts))
+            default:
+                value
+            }
+        }
+
+        private static func object(fromNamedValues items: [JSONValue]) -> JSONValue? {
+            var object: [String: JSONValue] = [:]
+            for item in items {
+                guard case let .object(entry) = item, case let .string(name)? = entry["name"] else {
+                    return nil
+                }
+                if !name.isEmpty, let value = entry["value"] {
+                    object[name] = value
+                }
+            }
+            return .object(object)
+        }
 
         /// Tool arguments are always an object; a tool that declares
         /// something else gets an empty one.

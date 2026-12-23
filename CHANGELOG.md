@@ -7,6 +7,13 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- `CalculatorTool` no longer crashes the app. Apple's model writes "18% of 247", which `NSExpression` answered with an exception Swift can't catch. A parser replaces it on every platform: it reads percentages, currency signs, digit grouping, `×` and `÷`, and `min`/`max`, which the description promised and didn't work, and throws on the rest. Division by zero is now an error, not infinity, and 7006652 is no longer written as 7.00665e+06.
+- Apple's model can fill in a tool field that is an object without named fields (`{"type":"object","additionalProperties":true}`), as in a server's "arguments for the action you picked". `SchemaBridgeTool` built it as an object with no fields, so only `{}` could be sent and every date, limit or filter was lost. The model now writes a list of names and values, after the tool's other fields, and the tool gets the object. Values are text, numbers and booleans; a nested object or list can't be sent this way.
+- In a tool's schema, "or null" makes a field optional. It was offered to Apple's model as a choice between the field's type and any string.
+- `CalendarRemindersCapability` writes dates in the user's time zone (`init(backend:timeZone:)`), not UTC. A reminder due at 5 PM in California read as due the next day.
+
 ## [0.15.1] - 2026-12-23
 
 ### Fixed
