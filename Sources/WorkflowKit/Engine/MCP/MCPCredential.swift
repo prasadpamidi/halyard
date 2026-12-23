@@ -34,3 +34,10 @@ public enum MCPCredential: Sendable, Equatable {
 /// `MCPError.missingCredential` at call time rather than silently
 /// sending an unauthenticated request.
 public typealias MCPCredentialResolver = @Sendable (UUID) async -> MCPCredential?
+
+// MARK: - MCPCredentialRenewer
+
+/// Closure injected into `WorkflowCompiler` that replaces a credential a
+/// server refused: the host refreshes its OAuth token and returns the new
+/// one, or `nil` when it can't. The step's call is then sent once more.
+public typealias MCPCredentialRenewer = @Sendable (UUID, MCPAuthorizationChallenge) async -> MCPCredential?

@@ -136,7 +136,12 @@ actor MCPSessionPool {
         if self.wasNotSent(error) {
             return true
         }
-        if let sdk = error as? MCP.MCPError, case .transportError = sdk {
+        if let sdk = error as? MCP.MCPError, case let .transportError(underlying) = sdk {
+            // The server answered, so sending it again would get the same
+            // answer. A gateway's 502–504 is the exception.
+            if let status = underlying as? HTTPStatusError {
+                return (502...504).contains(status.statusCode)
+            }
             return true
         }
         return error is URLError
@@ -145,10 +150,10 @@ actor MCPSessionPool {
     private static func wasNotSent(_ error: any Error) -> Bool {
         if let sdk = error as? MCP.MCPError {
             switch sdk {
-            case .connectionClosed:
+            case .connectionClosed, .notConnected:
                 return true
-            case let .internalError(detail):
-                return detail == "Session expired"
+            case let .transportError(status as HTTPStatusError):
+                return status.isSessionExpired
             case let .transportError(underlying):
                 return Self.wasNotSent(underlying)
             default:
