@@ -71,21 +71,24 @@ enum FollowUpCheck {
         }
     }
 
-    /// Whether the words alone settle that a message is not about the
-    /// task, so no model has to be asked: thanks, small talk, or a
-    /// question a recalled fact answers. Narrower than `couldFollowUp`
-    /// being false, which is a guess.
-    static func standsAlone(_ text: String, task: [Message], knownFacts: [String]) -> Bool {
+    /// The decision, when the words leave no doubt. Narrower than
+    /// `couldFollowUp`, which guesses.
+    static func settled(_ text: String, task: [Message], knownFacts: [String]) -> TopicDecision? {
         let words = Self.words(in: text)
         guard !words.isEmpty else {
-            return false
+            return nil
+        }
+        let wasAsked = Self.endsAsking(task)
+        if wasAsked, words.allSatisfy(Self.answers.contains) {
+            return .continuesTask
         }
         // "Great" can also accept what the assistant offered.
-        if Self.isSmallTalk(words) || (words.allSatisfy(Self.courtesies.contains) && !Self.endsAsking(task)) {
-            return true
+        if Self.isSmallTalk(words) || (words.allSatisfy(Self.courtesies.contains) && !wasAsked) {
+            return .newTopic
         }
-        return !Self.leadIns.contains(words[0]) && !words.contains(where: Self.references.contains)
+        let asksForFact = !Self.leadIns.contains(words[0]) && !words.contains(where: Self.references.contains)
             && Self.asksAboutUser(words) && KnownFactCheck.answers(words, from: knownFacts)
+        return asksForFact ? .newTopic : nil
     }
 
     /// Lowercased, with curly apostrophes straightened and other
@@ -97,6 +100,11 @@ enum FollowUpCheck {
     }
 
     // MARK: Private
+
+    /// A whole reply to "Shall I?".
+    private static let answers: Set<String> = [
+        "yes", "yeah", "yep", "sure", "ok", "okay", "please", "no", "nope", "not", "now",
+    ]
 
     private static let courtesies: Set<String> = [
         "hi", "hello", "hey", "there", "thanks", "thank", "you", "so", "very", "much", "a", "lot", "cheers",

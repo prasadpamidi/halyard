@@ -13,20 +13,19 @@ struct TopicRoutingEvalTests {
         print(TopicRoutingEval.report(outcomes))
     }
 
-    @Test("A message the words settle never needed the server")
+    @Test("What the words settle, they settle right")
     func settledByWords() async throws {
-        let contexts = try TopicRoutingEval.load(from: Self.dataset)
-        var settled = 0
-        for context in contexts {
+        var settled: [TopicDecision: Int] = [:]
+        for context in try TopicRoutingEval.load(from: Self.dataset) {
             for item in context.cases {
-                let request = context.request(for: item)
-                if request.standsAlone {
-                    settled += 1
-                    #expect(item.expected == .newTopic, "\(context.id): \(item.text)")
+                if let decision = context.request(for: item).settledByWords {
+                    settled[decision, default: 0] += 1
+                    #expect(decision == item.expected, "\(context.id): \(item.text)")
                 }
             }
         }
-        #expect(settled >= 70)
+        #expect(settled[.newTopic, default: 0] >= 70)
+        #expect(settled[.continuesTask, default: 0] >= 3)
     }
 
     private static let dataset = URL(fileURLWithPath: #filePath)

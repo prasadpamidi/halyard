@@ -23,23 +23,19 @@
 
         public init() { }
 
-        init(style: Style) {
-            self.style = style
-        }
-
         // MARK: Public
 
         public func route(_ request: TopicRequest) async -> TopicDecision? {
-            if request.standsAlone {
-                return .newTopic
+            if let settled = request.settledByWords {
+                return settled
             }
             guard SystemLanguageModel.default.isAvailable else {
                 return nil
             }
             do {
-                let session = LanguageModelSession(instructions: Self.instructions + self.style.note)
+                let session = LanguageModelSession(instructions: Self.instructions)
                 let response = try await session.respond(
-                    to: self.question(for: request),
+                    to: Self.question(for: request),
                     schema: Self.schema(),
                     options: FoundationModels.GenerationOptions(sampling: .greedy)
                 )
@@ -53,18 +49,12 @@
 
         // MARK: Internal
 
-        /// What the device comparison varies.
-        struct Style {
-            var exchangeLimit = 400
-            var note = ""
-        }
-
         /// Only what the decision needs, each part cut short: the
         /// question has to stay quick however long the chat is.
-        func question(for request: TopicRequest) -> String {
+        static func question(for request: TopicRequest) -> String {
             let tools = request.tools.prefix(6).map { "- \($0.name): \($0.description.prefix(120))" }
             let exchange = request.exchange.suffix(4).map { message in
-                "\(message.role == .user ? "User" : "Assistant"): \(message.textContent.prefix(self.style.exchangeLimit))"
+                "\(message.role == .user ? "User" : "Assistant"): \(message.textContent.prefix(400))"
             }
             let facts = request.knownFacts.prefix(8).map { "- \($0.prefix(160))" }
             return [
@@ -104,8 +94,6 @@
         "how old is the sun" is general_knowledge. "who wrote that song about rain" is general_knowledge. \
         "write a poem about trains" is writing_or_ideas.
         """
-
-        private var style = Style()
 
         /// Naming the request before picking costs 0.6 s and took wrong
         /// answers from 70 to 16 of 289 with the same instructions.

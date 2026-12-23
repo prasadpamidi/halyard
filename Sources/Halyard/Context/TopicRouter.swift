@@ -27,12 +27,12 @@ public struct TopicRequest: Sendable {
     public let tools: [ToolDefinition]
     public let knownFacts: [String]
 
-    /// Whether the words alone settle that the message left the task:
-    /// thanks, small talk, or a question in English that a known fact
-    /// answers. A router can answer `newTopic` without asking a model.
-    /// `false` says nothing: most new topics need the model to tell.
-    public var standsAlone: Bool {
-        FollowUpCheck.standsAlone(self.message, task: self.exchange, knownFacts: self.knownFacts)
+    /// The decision when the words alone settle it, so a router needn't
+    /// ask a model: thanks, small talk or a question a known fact answers
+    /// left the task; a bare "yes" or "no" to the assistant's question
+    /// didn't. English only, and `nil` for most messages.
+    public var settledByWords: TopicDecision? {
+        FollowUpCheck.settled(self.message, task: self.exchange, knownFacts: self.knownFacts)
     }
 }
 

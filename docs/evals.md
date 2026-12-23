@@ -950,12 +950,12 @@ holds this: with it, T6 met 44 of 54 expectations on both Avyra arms before and
 `testNewTopicOnDevice` has a gated "known fact" condition.
 
 **A router instead of word rules.** The rules are English word lists, and each
-phone chat found another gap. `evals/topic-routing.json` measures that: 430
-hand-labelled messages sent after one of twelve made-up servers was used
-(follow-ups, the user's data, actions, known facts, small talk, general
-questions, writing; also in other languages and with typos). Eight servers are
-"dev", for tuning; four are held out. `TopicRoutingDeviceTests`, Mac, macOS
-27.3:
+phone chat found another gap. `evals/topic-routing.json` measures that:
+hand-labelled messages sent after a made-up server was used (follow-ups, the
+user's data, actions, known facts, small talk, general questions, writing; also
+in other languages and with typos). "dev" chats are for tuning, "holdout" ones
+only judge. The wording was chosen on the first 430 messages, twelve servers,
+eight of them "dev" (`TopicRoutingDeviceTests`, Mac, macOS 27.3):
 
 | Router | Split | Follow-ups lost | New topics kept | Median |
 | --- | --- | --- | --- | --- |
@@ -976,8 +976,28 @@ Similarity between Apple's sentence embeddings of the message and the server's
 turns, tools and facts was no use: each ranked a follow-up above a new topic
 0.44 to 0.59 of the time, where 0.5 is chance.
 
-`FoundationModelsTopicRouter` is the last row. `DefaultContextAssembler` asks
-it at most once a turn and keeps the word rules for when it can't answer.
+In whole chats that wording still failed. After "What all can we do with
+Niora?" it kept the server for "Where do I liven" 9 times in 10, and the reply
+offered fitness classes: no labelled chat opened with a list of what a server
+can do. Three now do, and four new servers replaced the held-out ones, which
+moved to "dev". The words now settle the clear cases first
+(`TopicRequest.settledByWords`: thanks, small talk, a question a recalled fact
+answers), with no wait. On all 663 messages:
+
+| Router | Split | Follow-ups lost | New topics kept | Median |
+| --- | --- | --- | --- | --- |
+| word rules | dev | 17 of 233 | 110 of 298 | 0 s |
+| ships | dev | 10 of 233 | 4 of 298 | 1.5 s |
+| word rules | holdout | 4 of 56 | 28 of 76 | 0 s |
+| ships | holdout | 0 of 56 | 0 of 76 | 1.5 s |
+
+The words settled 83 of these, all correctly. Three of the lost follow-ups were
+a bare "sure" or "sí, por favor" to the assistant's question; a bare English
+yes or no is settled by words since. Telling the model that the last exchange
+may be a list, or cutting that exchange shorter, didn't help.
+
+`DefaultContextAssembler` asks the router at most once a turn and keeps the
+word rules for when it can't answer.
 `TopicRoutingDeviceTests` fails above 10% wrong in either half, for either
 mistake, and the T6 gates check the arm that uses it.
 
