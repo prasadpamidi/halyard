@@ -232,6 +232,9 @@ relaunch.
 MCP servers are held in a session pool across turns instead of a new
 connection per call. A tool that declares `requiresNetwork` is left
 out of offline turns, so the model isn't offered tools it can't reach.
+A server that refuses a call for want of sign-in can be given a new
+credential mid-turn (`MCPClient(onAuthorizationChallenge:)`), so a token
+that expires between turns doesn't surface to the model as an error.
 Large MCP results go through the same digest path as any other tool.
 
 ## How it is verified

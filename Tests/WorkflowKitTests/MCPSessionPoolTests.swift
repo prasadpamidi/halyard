@@ -15,9 +15,10 @@ import XCTest
 actor FakeMCPTransport: Transport {
     // MARK: Lifecycle
 
-    init(tally: Tally, failCalls: [Int: any Error] = [:]) {
+    init(tally: Tally, failCalls: [Int: any Error] = [:], endlessPages: Bool = false) {
         self.tally = tally
         self.failCalls = failCalls
+        self.endlessPages = endlessPages
     }
 
     // MARK: Internal
@@ -62,7 +63,7 @@ actor FakeMCPTransport: Transport {
         self.continuation = nil
     }
 
-    func send(_ data: Data) async throws {
+    func send(_ data: Data, options _: TransportSendOptions) async throws {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let method = object["method"] as? String,
               let id = object["id"] else {
@@ -70,6 +71,10 @@ actor FakeMCPTransport: Transport {
         }
         let result: [String: Any]
         switch method {
+        case "server/discover":
+            // A handshake-era server: the SDK falls back to `initialize`.
+            self.reply(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": "Method not found"] as [String: Any]])
+            return
         case "initialize":
             result = [
                 "protocolVersion": "2025-06-18",
@@ -85,8 +90,11 @@ actor FakeMCPTransport: Transport {
             ]
             result = ["tools": [echo]]
         case "resources/list":
+            if let failure = self.failCalls[self.tally.call()] {
+                throw failure
+            }
             let params = object["params"] as? [String: Any]
-            result = params?["cursor"] == nil
+            result = self.endlessPages || params?["cursor"] == nil
                 ? [
                     "resources": [[
                         "uri": "ui://echo/card", "name": "Card", "mimeType": "text/html;profile=mcp-app",
@@ -95,6 +103,9 @@ actor FakeMCPTransport: Transport {
                 ]
                 : ["resources": [["uri": "file://data.csv", "name": "Data", "mimeType": "text/csv"]]]
         case "resources/read":
+            if let failure = self.failCalls[self.tally.call()] {
+                throw failure
+            }
             result = ["contents": [[
                 "uri": "ui://echo/card", "mimeType": "text/html;profile=mcp-app", "text": "<h1>hi</h1>",
             ]]]
@@ -107,7 +118,10 @@ actor FakeMCPTransport: Transport {
         default:
             result = [:]
         }
-        let response: [String: Any] = ["jsonrpc": "2.0", "id": id, "result": result]
+        self.reply(["jsonrpc": "2.0", "id": id, "result": result])
+    }
+
+    private func reply(_ response: [String: Any]) {
         if let encoded = try? JSONSerialization.data(withJSONObject: response) {
             self.continuation?.yield(encoded)
         }
@@ -124,6 +138,7 @@ actor FakeMCPTransport: Transport {
     private let tally: Tally
     /// Call number (from 1, across transports) → the error its send
     /// throws, as the HTTP transport throws.
+    private let endlessPages: Bool
     private let failCalls: [Int: any Error]
     private var continuation: AsyncThrowingStream<Data, any Swift.Error>.Continuation?
 }
@@ -182,7 +197,7 @@ final class MCPSessionPoolTests: XCTestCase {
     func testExpiredSessionIsReopenedAndTheCallSentOnce() async throws {
         let tally = FakeMCPTransport.Tally()
         let pool = MCPSessionPool()
-        let client = Self.client(tally: tally, pool: pool, failCalls: [2: MCP.MCPError.internalError("Session expired")])
+        let client = Self.client(tally: tally, pool: pool, failCalls: [2: MCP.MCPError.transportError(HTTPStatusError(statusCode: 404, isSessionExpired: true))])
         _ = try await client.callTool(name: "echo", arguments: [:])
         let text = try await client.callTool(name: "echo", arguments: [:])
         XCTAssertEqual(text, "call 3")
@@ -239,7 +254,7 @@ final class MCPSessionPoolTests: XCTestCase {
             clientName: "test",
             clientVersion: "1.0",
             pool: pool,
-            makeTransport: { FakeMCPTransport(tally: tally, failCalls: failCalls) }
+            makeTransport: { _ in FakeMCPTransport(tally: tally, failCalls: failCalls) }
         )
     }
 }

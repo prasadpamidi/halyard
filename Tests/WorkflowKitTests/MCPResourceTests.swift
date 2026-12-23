@@ -22,6 +22,12 @@ final class MCPResourceTests: XCTestCase {
         XCTAssertEqual(resources.map(\.isInteractiveUI), [true, false])
     }
 
+    /// A cursor that never ends must not hold the caller forever.
+    func testListResourcesStopsAtThePageLimit() async throws {
+        let resources = try await Self.client(endlessPages: true).listResources()
+        XCTAssertEqual(resources.count, MCPClient.maximumPages)
+    }
+
     func testReadResourceReturnsMarkup() async throws {
         let contents = try await Self.client().readResource(uri: "ui://echo/card")
         XCTAssertEqual(contents.first?.text, "<h1>hi</h1>")
@@ -40,7 +46,7 @@ final class MCPResourceTests: XCTestCase {
     }
 
     /// The shipping client against the in-process fake server.
-    private static func client() throws -> MCPClient {
+    private static func client(endlessPages: Bool = false) throws -> MCPClient {
         let tally = FakeMCPTransport.Tally()
         return try MCPClient(
             serverURL: XCTUnwrap(URL(string: "https://example.test/mcp")),
@@ -48,7 +54,7 @@ final class MCPResourceTests: XCTestCase {
             clientName: "test",
             clientVersion: "1.0",
             pool: nil,
-            makeTransport: { FakeMCPTransport(tally: tally) }
+            makeTransport: { _ in FakeMCPTransport(tally: tally, endlessPages: endlessPages) }
         )
     }
 }

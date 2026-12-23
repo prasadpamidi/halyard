@@ -31,6 +31,7 @@ public struct WorkflowCompiler: Sendable {
         serverLLMResolver: ServerLLMProviderResolver? = nil,
         mlxLLMResolver: MLXLLMProviderResolver? = nil,
         mcpCredentialResolver: MCPCredentialResolver? = nil,
+        mcpCredentialRenewer: MCPCredentialRenewer? = nil,
         skillResolver: WorkflowSkillResolver? = nil,
         subAgentExecutor: (any SubAgentExecutor)? = nil,
         retryClassifier: any WorkflowRetryClassifier = DefaultWorkflowRetryClassifier()
@@ -42,6 +43,7 @@ public struct WorkflowCompiler: Sendable {
         self.serverLLMResolver = serverLLMResolver
         self.mlxLLMResolver = mlxLLMResolver
         self.mcpCredentialResolver = mcpCredentialResolver
+        self.mcpCredentialRenewer = mcpCredentialRenewer
         self.skillResolver = skillResolver
         self.subAgentExecutor = subAgentExecutor
         self.retryClassifier = retryClassifier
@@ -155,6 +157,7 @@ public struct WorkflowCompiler: Sendable {
     /// `MCPError.missingCredential`; steps with no credentialID
     /// (private-network servers) still run.
     let mcpCredentialResolver: MCPCredentialResolver?
+    let mcpCredentialRenewer: MCPCredentialRenewer?
     /// Optional bridge to the app's `SkillProvider`. When set,
     /// LLM steps prepend skill descriptions + bodies to their
     /// prompt based on the workflow + step's effective skill

@@ -24,14 +24,15 @@ import MCP
 /// and our `JSONSerialization` parse would throw "couldn't be read".
 /// The official transport parses both SSE and JSON responses, manages
 /// the session, and models every content-block type — that's what
-/// "works against arbitrary servers" actually requires. The SDK's
-/// `MCP` library only adds swift-system + the small `eventsource`
-/// package on top of deps we already carry.
+/// "works against arbitrary servers" actually requires.
 ///
-/// We run with `streaming: false`: the transport still parses an SSE
-/// *response* to our POST (the case that used to break), but does not
-/// open a long-lived GET SSE listener — many servers don't support
+/// We run with `opensStandaloneStream: false`: the transport still parses
+/// an SSE *response* to our POST (the case that used to break), but does
+/// not open a long-lived GET SSE listener — many servers don't support
 /// that, and one-shot tool calls don't need server-initiated push.
+///
+/// The SDK speaks both protocol eras: it tries the stateless 2026-07-28
+/// revision first and falls back to the `initialize` handshake.
 public struct MCPClient: Sendable {
     // MARK: Lifecycle
 
@@ -40,7 +41,8 @@ public struct MCPClient: Sendable {
         credential: MCPCredential? = nil,
         clientName: String = "Avyra",
         clientVersion: String = "1.0",
-        reusesSession: Bool = true
+        reusesSession: Bool = true,
+        onAuthorizationChallenge: MCPAuthorizationHandler? = nil
     ) {
         self.init(
             serverURL: serverURL,
@@ -48,7 +50,8 @@ public struct MCPClient: Sendable {
             clientName: clientName,
             clientVersion: clientVersion,
             pool: reusesSession ? .shared : nil,
-            makeTransport: { Self.makeTransport(endpoint: serverURL, credential: credential) }
+            onAuthorizationChallenge: onAuthorizationChallenge,
+            makeTransport: { Self.makeTransport(endpoint: serverURL, credential: $0) }
         )
     }
 
@@ -60,13 +63,15 @@ public struct MCPClient: Sendable {
         clientName: String,
         clientVersion: String,
         pool: MCPSessionPool?,
-        makeTransport: @escaping @Sendable () -> any Transport
+        onAuthorizationChallenge: MCPAuthorizationHandler? = nil,
+        makeTransport: @escaping @Sendable (MCPCredential?) -> any Transport
     ) {
         self.serverURL = serverURL
         self.credential = credential
         self.clientName = clientName
         self.clientVersion = clientVersion
         self.pool = pool
+        self.onAuthorizationChallenge = onAuthorizationChallenge
         self.makeTransport = makeTransport
     }
 
@@ -123,13 +128,13 @@ public struct MCPClient: Sendable {
         arguments: [String: JSONValue]
     ) async throws -> MCPCallResult {
         try await self.withConnectedClient(retry: .ifNotSent) { client in
-            let (content, isError) = try await client.callTool(
+            let result = try await client.callTool(
                 name: name,
                 arguments: Self.toValueMap(arguments)
             )
             return MCPCallResult(
-                content: content.map(Self.mapContent),
-                isError: isError ?? false
+                content: result.content.map(Self.mapContent),
+                isError: result.isError
             )
         }
     }
@@ -143,11 +148,13 @@ public struct MCPClient: Sendable {
         try await self.withConnectedClient(retry: .onConnectionFailure) { client in
             var collected: [MCP.Tool] = []
             var cursor: String?
+            var pages = 0
             repeat {
-                let (tools, next) = try await client.listTools(cursor: cursor)
-                collected.append(contentsOf: tools)
-                cursor = next
-            } while cursor != nil
+                let page = try await client.listTools(cursor: cursor)
+                collected.append(contentsOf: page.tools)
+                cursor = page.nextCursor
+                pages += 1
+            } while cursor != nil && pages < Self.maximumPages
             return collected.map(Self.mapTool)
         }
     }
@@ -162,11 +169,13 @@ public struct MCPClient: Sendable {
         try await self.withConnectedClient(retry: .onConnectionFailure) { client in
             var collected: [MCP.Resource] = []
             var cursor: String?
+            var pages = 0
             repeat {
-                let (resources, next) = try await client.listResources(cursor: cursor)
-                collected.append(contentsOf: resources)
-                cursor = next
-            } while cursor != nil
+                let page = try await client.listResources(cursor: cursor)
+                collected.append(contentsOf: page.resources)
+                cursor = page.nextCursor
+                pages += 1
+            } while cursor != nil && pages < Self.maximumPages
             return collected.map {
                 MCPResourceDescriptor(
                     uri: $0.uri,
@@ -183,16 +192,15 @@ public struct MCPClient: Sendable {
     /// text or base64 `blob`.
     public func readResource(uri: String) async throws -> [MCPResourceContent] {
         try await self.withConnectedClient(retry: .onConnectionFailure) { client in
-            try await client.readResource(uri: uri).map { content in
-                MCPResourceContent(
-                    uri: content.uri,
-                    mimeType: content.mimeType,
-                    text: content.text,
-                    blob: content.blob
-                )
-            }
+            try await client.readResource(uri: uri).contents.map(Self.mapResource)
         }
     }
+
+    // MARK: Internal
+
+    /// A server whose cursor never ends would otherwise hold the caller
+    /// forever. Real servers use one or two pages.
+    static let maximumPages = 50
 
     // MARK: Private
 
@@ -201,7 +209,8 @@ public struct MCPClient: Sendable {
     private let clientName: String
     private let clientVersion: String
     private let pool: MCPSessionPool?
-    private let makeTransport: @Sendable () -> any Transport
+    private let onAuthorizationChallenge: MCPAuthorizationHandler?
+    private let makeTransport: @Sendable (MCPCredential?) -> any Transport
 
     private static func makeTransport(
         endpoint: URL,
@@ -210,14 +219,11 @@ public struct MCPClient: Sendable {
         let authorization = Self.authorizationHeader(for: credential)
         return MCP.HTTPClientTransport(
             endpoint: endpoint,
-            streaming: false,
+            opensStandaloneStream: false,
             requestModifier: { request in
-                guard let authorization else {
-                    return request
+                if let authorization {
+                    request.setValue(authorization, forHTTPHeaderField: "Authorization")
                 }
-                var modified = request
-                modified.setValue(authorization, forHTTPHeaderField: "Authorization")
-                return modified
             }
         )
     }
@@ -269,25 +275,36 @@ public struct MCPClient: Sendable {
     /// default` keeps us forward-compatible: a block type added in a
     /// future SDK degrades to `.unknown` instead of failing to compile
     /// or — worse — being silently dropped.
-    private static func mapContent(_ content: MCP.Tool.Content) -> MCPContent {
+    private static func mapContent(_ content: MCP.ContentBlock) -> MCPContent {
         switch content {
         case let .text(text, _, _):
             .text(text)
         case let .image(data, mimeType, _, _):
-            .image(data: data, mimeType: mimeType)
+            .image(data: data.base64EncodedString(), mimeType: mimeType)
         case let .audio(data, mimeType, _, _):
-            .audio(data: data, mimeType: mimeType)
+            .audio(data: data.base64EncodedString(), mimeType: mimeType)
         case let .resource(resource, _, _):
-            .resource(MCPResourceContent(
-                uri: resource.uri,
-                mimeType: resource.mimeType,
-                text: resource.text,
-                blob: resource.blob
-            ))
-        case let .resourceLink(uri, name, _, _, mimeType, _):
-            .resourceLink(uri: uri, name: name, mimeType: mimeType)
+            .resource(Self.mapResource(resource))
+        case let .resourceLink(resource):
+            .resourceLink(uri: resource.uri, name: resource.name, mimeType: resource.mimeType)
+        case let .unknown(type, _):
+            .unknown(rawType: type)
         @unknown default:
             .unknown(rawType: "unsupported")
+        }
+    }
+
+    private static func mapResource(_ resource: MCP.Resource.Content) -> MCPResourceContent {
+        switch resource.body {
+        case let .text(text):
+            MCPResourceContent(uri: resource.uri, mimeType: resource.mimeType, text: text, blob: nil)
+        case let .blob(data):
+            MCPResourceContent(
+                uri: resource.uri,
+                mimeType: resource.mimeType,
+                text: nil,
+                blob: data.base64EncodedString()
+            )
         }
     }
 
@@ -305,7 +322,7 @@ public struct MCPClient: Sendable {
     /// `_meta.ui.resourceUri`, or the flat `ui/resourceUri` key servers
     /// used before the MCP Apps spec settled.
     private static func uiResourceURI(_ tool: MCP.Tool) -> String? {
-        let fields = tool._meta?.fields
+        let fields = tool.meta?.fields
         let uri = fields?["ui"]?.objectValue?["resourceUri"]?.stringValue
             ?? fields?["ui/resourceUri"]?.stringValue
         return uri.flatMap { $0.hasPrefix("ui://") ? $0 : nil }
@@ -337,22 +354,46 @@ public struct MCPClient: Sendable {
         }
         if let sdk = error as? MCP.MCPError {
             switch sdk {
+            case let .transportError(status as HTTPStatusError):
+                return Self.mapStatus(status)
             case let .transportError(underlying):
                 return MCPError.networkFailure(underlying.localizedDescription)
             case .connectionClosed:
                 return MCPError.networkFailure("The MCP server closed the connection.")
-            case let .serverError(code, message):
-                return MCPError.serverError(code: code, message: message)
+            case let .serverError(code, message, _):
+                return MCPError.serverError(code: code.rawValue, message: message)
             case .parseError:
                 return MCPError.malformedResponse(sdk.errorDescription ?? "Parse error")
             default:
                 return MCPError.serverError(
-                    code: sdk.code,
+                    code: sdk.code.rawValue,
                     message: sdk.errorDescription ?? "MCP protocol error"
                 )
             }
         }
         return MCPError.networkFailure(error.localizedDescription)
+    }
+
+    private static func mapStatus(_ status: HTTPStatusError) -> MCPError {
+        guard status.statusCode == 401 || status.statusCode == 403 else {
+            return .httpStatus(code: status.statusCode, bodyExcerpt: status.localizedDescription)
+        }
+        return .authorizationRequired(self.challenge(from: status))
+    }
+
+    private static func challenge(from status: HTTPStatusError) -> MCPAuthorizationChallenge {
+        let bearer = HTTPAuthorizationChallenge(
+            statusCode: status.statusCode,
+            headers: status.headers,
+            endpoint: URL(fileURLWithPath: "/")
+        ).bearerChallenge
+        return MCPAuthorizationChallenge(
+            statusCode: status.statusCode,
+            error: bearer?.error,
+            errorDescription: bearer?.parameters["error_description"],
+            scopes: bearer?.scopes,
+            resourceMetadataURL: bearer?.resourceMetadataURL
+        )
     }
 
     /// Distinguishes credentials without putting a secret in a key.
@@ -373,36 +414,61 @@ public struct MCPClient: Sendable {
         return hasher.finalize()
     }
 
-    /// Run `body` on a connected client: the pooled session for this
-    /// server (D5), or without a pool a new connection torn down after
-    /// the call. SDK errors are normalised into `MCPError` so callers
-    /// see one taxonomy.
+    /// Run `body` on a connected client. When the server refuses it with a
+    /// 401 or 403 and the host supplies a new credential, run it once
+    /// more with that. The server didn't run what it refused, so this is
+    /// safe for calls that change something.
     private func withConnectedClient<T: Sendable>(
         retry: MCPSessionPool.Retry,
         _ body: @Sendable (MCP.Client) async throws -> T
     ) async throws -> T {
+        do {
+            return try await self.run(credential: self.credential, retry: retry, body)
+        } catch let MCPError.authorizationRequired(challenge) {
+            guard let renewed = await self.onAuthorizationChallenge?(challenge) else {
+                throw MCPError.authorizationRequired(challenge)
+            }
+            return try await self.run(credential: renewed, retry: retry, body)
+        }
+    }
+
+    /// Run `body` on the pooled session for this server (D5), or without
+    /// a pool on a new connection torn down after the call. SDK errors
+    /// are normalised into `MCPError` so callers see one taxonomy.
+    private func run<T: Sendable>(
+        credential: MCPCredential?,
+        retry: MCPSessionPool.Retry,
+        _ body: @Sendable (MCP.Client) async throws -> T
+    ) async throws -> T {
+        let makeTransport = self.makeTransport
         guard let pool else {
-            return try await self.withOneOffClient(body)
+            return try await self.withOneOffClient(makeTransport(credential), body)
         }
         let key = MCPSessionKey(
             endpoint: self.serverURL,
-            credentialFingerprint: Self.fingerprint(self.credential),
+            credentialFingerprint: Self.fingerprint(credential),
             clientName: self.clientName,
             clientVersion: self.clientVersion
         )
         do {
-            return try await pool.withClient(key: key, retry: retry, makeTransport: self.makeTransport, body: body)
+            return try await pool.withClient(
+                key: key,
+                retry: retry,
+                makeTransport: { makeTransport(credential) },
+                body: body
+            )
         } catch {
             throw Self.mapError(error)
         }
     }
 
     private func withOneOffClient<T: Sendable>(
+        _ transport: any Transport,
         _ body: @Sendable (MCP.Client) async throws -> T
     ) async throws -> T {
         let client = MCP.Client(name: self.clientName, version: self.clientVersion)
         do {
-            _ = try await client.connect(transport: self.makeTransport())
+            _ = try await client.connect(transport: transport)
             let result = try await body(client)
             await client.disconnect()
             return result

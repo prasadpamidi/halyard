@@ -15,6 +15,9 @@ public enum MCPError: LocalizedError, Sendable, Equatable {
     /// from a reverse-proxy reads as "auth failed" instead of
     /// "request failed".
     case httpStatus(code: Int, bodyExcerpt: String)
+    /// The server refused the request with HTTP 401 or 403. It did not
+    /// run it.
+    case authorizationRequired(MCPAuthorizationChallenge)
     /// The server returned 2xx but the body didn't parse as
     /// JSON-RPC 2.0. Carries the JSON-pointer-ish description
     /// of what we couldn't find.
@@ -41,6 +44,14 @@ public enum MCPError: LocalizedError, Sendable, Equatable {
             "The MCP server URL `\(raw)` isn't a valid URL. Fix it in the step's editor."
         case let .httpStatus(code, body):
             "MCP server returned HTTP \(code). \(body)"
+        case let .authorizationRequired(challenge):
+            if challenge.needsMoreScope {
+                "The MCP server needs more permission for this (HTTP 403)."
+            } else if challenge.statusCode == 403 {
+                "The MCP server refused access (HTTP 403)."
+            } else {
+                "Authentication required (HTTP 401)."
+            }
         case let .malformedResponse(detail):
             "MCP server reply didn't match JSON-RPC 2.0. \(detail)"
         case let .serverError(code, message):

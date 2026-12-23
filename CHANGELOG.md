@@ -11,6 +11,14 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 - `HalyardTools`: `ChartIntent` and `VegaLiteCompiler` turn a small typed chart request plus a tool result's rows into a Vega-Lite spec, so a model picks the chart and fields but never writes the numbers. `TabularExtraction` finds the rows in a tool result, including JSON sent as text by an MCP server or in an HTTP body.
 - `MCPClient.listResources()` and `readResource(uri:)`, and `MCPToolDescriptor.uiResourceURI`, the view a tool declares for its result (MCP Apps).
+- `MCPError.authorizationRequired(MCPAuthorizationChallenge)`: a 401 or 403 from an MCP server now carries the status and the parsed `WWW-Authenticate` challenge (error, scopes, resource metadata address). Before, the headers were lost and a 401 surfaced as `serverError` with the text "Authentication required". **Hosts that switch over `MCPError` need the new case.**
+- `MCPClient(onAuthorizationChallenge:)`: return a new credential when a server refuses one, and the call is sent once more.
+- `WorkflowCompiler(mcpCredentialRenewer:)`: the same for workflow MCP steps.
+
+### Changed
+
+- **swift-sdk 0.12.1 → 1.0.0**, a major version. `MCPClient` now speaks the stateless 2026-07-28 protocol and falls back to the `initialize` handshake for older servers. Adds swift-crypto and Yams to the package graph and drops eventsource.
+- `MCPClient.listTools()` and `listResources()` stop after 50 pages, so a server whose cursor never ends can't hold the caller.
 
 ## [0.14.3] - 2026-12-16
 
