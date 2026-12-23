@@ -86,6 +86,7 @@
         /// A continued session is kept again under the binding its tools
         /// were built with, rebound to the request that continued it.
         func testContinuedSessionIsKeptUnderTheBindingItsToolsRead() throws {
+            try XCTSkipUnless(SystemLanguageModel.default.isAvailable, "Requires an available on-device model")
             let provider = FoundationModelsProvider()
             let cache = FoundationModelsSessionCache()
             let transcript = Self.transcript([.user("Hi"), .assistant("Hello!")])
