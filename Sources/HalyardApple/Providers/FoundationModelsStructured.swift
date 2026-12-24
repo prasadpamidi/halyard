@@ -78,6 +78,7 @@
                 timeout: self.toolTimeout,
                 resultPolicy: self.toolResultPolicy,
                 readerAvailable: readerAvailable,
+                queryAvailable: builtTools.contains { $0.name == QueryResultTool.name },
                 onInvocation: self.onToolInvocation
             )
             let fmTools = builtTools.map { tool in

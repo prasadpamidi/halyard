@@ -88,6 +88,7 @@ The last step before a request reaches the provider: the only place that sees th
 - `ContextAssembler`, `ContextBudget` (tool, result and reply shares)
 - `ToolCard` (compact tool definitions), tool selectors and the working set
 - `ToolResultPolicy`, `ToolResultAllowance`, `ReadToolResultTool` (digests of large results)
+- `ResultTables`, `TableQuery`, `TableQueryForm`, `QueryResultTool` (exact numbers from results made of rows)
 - `TokenCounter`, `TokenCalibration` (fits estimates to the model's own counts)
 
 ### Harness — Session

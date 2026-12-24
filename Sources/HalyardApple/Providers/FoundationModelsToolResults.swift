@@ -343,6 +343,7 @@
                 timeout: self.toolTimeout,
                 resultPolicy: self.toolResultPolicy,
                 readerAvailable: readerAvailable,
+                queryAvailable: tools.contains { $0.name == QueryResultTool.name },
                 onInvocation: self.onToolInvocation
             )
             binding.bind(pipeline: pipeline, progress: progress, allowance: allowance)

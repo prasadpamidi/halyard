@@ -33,6 +33,12 @@ import Foundation
 /// footer that names the stored copy. With `ReadToolResultTool`
 /// registered, the footer tells the model how to read on or search, so
 /// a fragment is a starting point rather than a dead end.
+///
+/// With `QueryResultTool` registered, a result made of rows and numbers
+/// is described instead of cut (`ResultTables`): its columns, what they
+/// range over and its newest rows, with a footer that says how to have
+/// an exact number worked out. Results that fit get that footer too: a
+/// small model can read a week of rows and still can't add them up.
 public struct ToolResultPolicy: Sendable {
     // MARK: Lifecycle
 
@@ -86,8 +92,25 @@ public struct ToolResultPolicy: Sendable {
     ///   - readerAvailable: Whether the model can call
     ///     `ReadToolResultTool` this turn; the footer only offers what
     ///     the model can actually do.
-    public func bound(_ text: String, toolName: String, readerAvailable: Bool) async -> String {
-        guard self.maxTokens < .max, self.tokenCounter.count(text: text) > self.maxTokens else {
+    ///   - queryAvailable: Whether the model can call `QueryResultTool`
+    ///     this turn.
+    public func bound(
+        _ text: String,
+        toolName: String,
+        readerAvailable: Bool,
+        queryAvailable: Bool = false
+    ) async -> String {
+        // Already bounded, by a provider that ran the tool itself.
+        guard ToolResultDigest.queryReference(in: text) == nil else {
+            return text
+        }
+        let fits = self.maxTokens == .max || self.tokenCounter.count(text: text) <= self.maxTokens
+        if queryAvailable, let described = await self.describe(
+            text, toolName: toolName, fits: fits, readerAvailable: readerAvailable
+        ) {
+            return described
+        }
+        guard !fits else {
             return text
         }
         let readable = ToolResultDigest.readable(text)
@@ -101,6 +124,38 @@ public struct ToolResultPolicy: Sendable {
             readerAvailable: readerAvailable,
             tokenCounter: self.tokenCounter
         )
+    }
+
+    // MARK: Private
+
+    /// `text` with the offer to query it: as it came when both fit, its
+    /// tables described when they don't. `nil` when there is nothing in
+    /// it to query, or it is mostly prose that a description would lose.
+    private func describe(_ text: String, toolName: String, fits: Bool, readerAvailable: Bool) async -> String? {
+        let readable = ToolResultDigest.readable(text)
+        guard let tables = ResultTables(text: readable), tables.canBeQueried else {
+            return nil
+        }
+        let id = ToolResultDigest.reference(for: readable)
+        let footer = ToolResultDigest.queryFooter(id: id, readerAvailable: readerAvailable && !fits)
+        let described: String
+        if fits, self.maxTokens == .max || self.tokenCounter.count(text: text + footer) <= self.maxTokens {
+            described = text + footer
+        } else {
+            guard tables.isMostlyData else {
+                return nil
+            }
+            let header = ToolResultDigest.tablesHeader(toolName: toolName, characters: readable.count)
+            let room = self.maxTokens - self.tokenCounter.count(text: header) - self.tokenCounter.count(text: footer)
+            guard room > 0 else {
+                return nil
+            }
+            described = header
+                + tables.summary(limit: room, tokenCounter: self.tokenCounter, timeZone: .current)
+                + footer
+        }
+        await self.store.save(readable, id: id)
+        return described
     }
 }
 
@@ -174,7 +229,9 @@ enum ToolResultDigest {
     static func leftOutNote(for result: Message, toolName: String?) -> Message {
         let name = toolName ?? "the tool"
         var text = "(\(name)'s result left out to fit the window"
-        if let reference = Self.readerReference(in: result.textContent) {
+        if let reference = Self.queryReference(in: result.textContent) {
+            text += "; it is saved as \(reference): \(QueryResultTool.name) can work out a number from it.)"
+        } else if let reference = Self.readerReference(in: result.textContent) {
             text += "; it is saved as \(reference): read it with \(ReadToolResultTool.name) if the answer needs it.)"
         } else {
             text += ". Call \(name) again if the answer needs it.)"
@@ -184,14 +241,25 @@ enum ToolResultDigest {
 
     /// The saved reference a digest offers the reader, if it offers one.
     static func readerReference(in text: String) -> String? {
-        guard let start = text.range(of: "call \(ReadToolResultTool.name) with id \"") else {
-            return nil
+        self.reference(offeredTo: ReadToolResultTool.name, in: text)
+    }
+
+    /// The saved reference a result offers `QueryResultTool`, if any.
+    static func queryReference(in text: String) -> String? {
+        self.reference(offeredTo: QueryResultTool.name, in: text)
+    }
+
+    static func tablesHeader(toolName: String, characters: Int) -> String {
+        "[\(toolName) returned \(self.grouped(characters)) characters of data.\(self.tablesHeaderEnd)"
+    }
+
+    static func queryFooter(id: String, readerAvailable: Bool) -> String {
+        var text = "\n[For a total, average, highest, lowest, count or one day's value, "
+            + "call \(QueryResultTool.name) with id \"\(id)\". Don't work it out yourself."
+        if readerAvailable {
+            text += " To see the original text, call \(ReadToolResultTool.name) with the same id."
         }
-        let rest = text[start.upperBound...]
-        guard let end = rest.firstIndex(of: "\"") else {
-            return nil
-        }
-        return String(rest[..<end])
+        return text + "]"
     }
 
     /// The result as a person would read it: a JSON string's contents
@@ -269,6 +337,9 @@ enum ToolResultDigest {
     /// range and offset follow it, so reading on starts where the
     /// shorter opening stops. `nil` when `digest` isn't one.
     static func shrink(_ digest: String, to limit: Int, tokenCounter: any TokenCounter) -> String? {
+        if self.queryReference(in: digest) != nil {
+            return self.shrinkQueryable(digest, to: limit, tokenCounter: tokenCounter)
+        }
         guard digest.hasPrefix("["),
               let headerEnd = digest.range(of: " Only the start is shown here.]\n"),
               let footerStart = digest.range(of: "\n[Showing characters 0–", options: .backwards),
@@ -303,6 +374,45 @@ enum ToolResultDigest {
     }
 
     // MARK: Private
+
+    private static let tablesHeaderEnd = " What is in it:]\n"
+
+    private static func reference(offeredTo tool: String, in text: String) -> String? {
+        guard let start = text.range(of: "call \(tool) with id \"", options: .backwards) else {
+            return nil
+        }
+        let rest = text[start.upperBound...]
+        guard let end = rest.firstIndex(of: "\"") else {
+            return nil
+        }
+        return String(rest[..<end])
+    }
+
+    /// A result that offers the query tool, cut to `limit`: the offer
+    /// stays, and lines go from the end, where the oldest rows are.
+    private static func shrinkQueryable(
+        _ digest: String,
+        to limit: Int,
+        tokenCounter: any TokenCounter
+    ) -> String? {
+        guard let footerStart = digest.range(of: "\n[For a total, ", options: .backwards) else {
+            return nil
+        }
+        let footer = String(digest[footerStart.lowerBound...])
+        let note = "\n… cut here to fit."
+        let room = limit - tokenCounter.count(text: footer) - tokenCounter.count(text: note)
+        var kept = ""
+        var spent = 0
+        for line in digest[..<footerStart.lowerBound].split(separator: "\n", omittingEmptySubsequences: false) {
+            let text = (kept.isEmpty ? "" : "\n") + line
+            spent += tokenCounter.count(text: text)
+            guard spent <= room else {
+                break
+            }
+            kept += text
+        }
+        return kept + note + footer
+    }
 
     /// ", a JSON array of 3,000 items with keys a, b, c" and the like;
     /// empty for text that isn't JSON.

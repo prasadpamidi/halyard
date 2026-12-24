@@ -44,7 +44,12 @@ public final class ToolResultAllowance: @unchecked Sendable {
     }
 
     /// `text` bounded to what the allowance has left, and charged to it.
-    public func bound(_ text: String, toolName: String, readerAvailable: Bool) async -> String {
+    public func bound(
+        _ text: String,
+        toolName: String,
+        readerAvailable: Bool,
+        queryAvailable: Bool = false
+    ) async -> String {
         guard self.policy.maxTokens < .max else {
             return text
         }
@@ -54,7 +59,12 @@ public final class ToolResultAllowance: @unchecked Sendable {
             store: self.policy.store,
             tokenCounter: self.policy.tokenCounter
         )
-        let bounded = await part.bound(text, toolName: toolName, readerAvailable: readerAvailable)
+        let bounded = await part.bound(
+            text,
+            toolName: toolName,
+            readerAvailable: readerAvailable,
+            queryAvailable: queryAvailable
+        )
         let cost = self.policy.tokenCounter.count(text: bounded)
         self.withLock { self.remaining = max(0, self.remaining - cost) }
         return bounded

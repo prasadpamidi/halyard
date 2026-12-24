@@ -347,10 +347,15 @@ extension Agent {
     /// digested again, which would hand the model a reference to a
     /// reference.
     func boundToolResult(_ text: String, toolName: String) async -> String {
-        guard let policy = self.resolvedToolResultPolicy, toolName != ReadToolResultTool.name else {
+        guard let policy = self.resolvedToolResultPolicy,
+              toolName != ReadToolResultTool.name, toolName != QueryResultTool.name else {
             return text
         }
-        let readerAvailable = self.config.tool(named: ReadToolResultTool.name) != nil
-        return await policy.bound(text, toolName: toolName, readerAvailable: readerAvailable)
+        return await policy.bound(
+            text,
+            toolName: toolName,
+            readerAvailable: self.config.tool(named: ReadToolResultTool.name) != nil,
+            queryAvailable: self.config.tool(named: QueryResultTool.name) != nil
+        )
     }
 }
