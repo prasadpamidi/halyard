@@ -52,6 +52,19 @@ public struct ResultTables: Sendable, Equatable {
     public let values: [Value]
     /// What the server wrote around the JSON.
     public let preface: String?
+
+    /// The table a result is about, for a chart that has room for one:
+    /// one with numbers, over days before one that isn't, and the days
+    /// themselves before the entries inside them.
+    public var main: ResultTable? {
+        func rank(_ table: ResultTable) -> Int {
+            let isInside = self.tables.contains { other in
+                other.path.count < table.path.count && !other.path.isEmpty && table.path.starts(with: other.path)
+            }
+            return (table.numberColumns.isEmpty ? 4 : 0) + (table.dateColumn == nil ? 2 : 0) + (isInside ? 1 : 0)
+        }
+        return self.tables.enumerated().min { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }?.element
+    }
 }
 
 // MARK: - JSONInText
@@ -67,7 +80,8 @@ enum JSONInText {
 
     /// The JSON in `text`: the whole of it, or the blocks in it when they
     /// are most of what there is ("Here is your history: [...]", or one
-    /// object on each line).
+    /// object on each line). A few sentences around a short list still
+    /// count: hosts add notes of their own.
     static func parse(_ text: String) -> Parsed? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let value = Self.decode(trimmed) {
@@ -100,7 +114,7 @@ enum JSONInText {
                 index += 1
             }
         }
-        guard !found.isEmpty, covered * 2 >= bytes.count else {
+        guard !found.isEmpty, bytes.count - covered <= max(covered, 600) else {
             return nil
         }
         let preface = (String(bytes: rest, encoding: .utf8) ?? "")

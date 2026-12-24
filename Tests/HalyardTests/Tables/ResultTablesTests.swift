@@ -126,8 +126,14 @@ struct ResultTablesTests {
 
     @Test
     func proseAroundAScrapOfJSONIsLeftAlone() {
-        let text = String(repeating: "A long explanation of the format. ", count: 10) + #"[{"a":1},{"a":2}]"#
+        let text = String(repeating: "A long explanation of the format. ", count: 20) + #"[{"a":1},{"a":2}]"#
         #expect(ResultTables(text: text) == nil)
+    }
+
+    @Test(arguments: WeekLayouts.all.indices)
+    func aChartGetsTheWeek(_ index: Int) throws {
+        let main = try #require(ResultTables(text: WeekLayouts.all[index].text)?.main)
+        #expect(main.rows.count == 7 && main.dateColumn != nil, "\(WeekLayouts.all[index].name)")
     }
 
     @Test

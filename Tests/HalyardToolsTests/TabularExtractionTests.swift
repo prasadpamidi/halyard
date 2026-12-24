@@ -98,9 +98,21 @@ final class TabularExtractionTests: XCTestCase {
             ])
             let found = TabularExtraction.extractDetailed(from: value)
             XCTAssertEqual(found?.rows.count, 2)
-            XCTAssertEqual(found?.path, [key, "items"])
+            XCTAssertEqual(found?.path, ["items"])
         }
         XCTAssertNil(TabularExtraction.rows(from: .object(["text": .string("All good.")])))
+    }
+
+    /// A value nested in each day is a column of its own, not a field no
+    /// chart can draw.
+    func testNestedValuesAndNumbersInTextAreColumns() {
+        let value = JSONValue.string(#"""
+        {"days":[{"date":"2026-12-14","water":{"ml":"2100"}},{"date":"2026-12-15","water":{"ml":"1750"}}]}
+        """#)
+        XCTAssertEqual(TabularExtraction.rows(from: value), [
+            ["date": .string("2026-12-14"), "water.ml": .number(2100)],
+            ["date": .string("2026-12-15"), "water.ml": .number(1750)],
+        ])
     }
 
     // MARK: Private

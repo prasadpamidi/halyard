@@ -47,7 +47,7 @@ extension ResultTables {
             return true
         }
         if let preface, !preface.isEmpty {
-            _ = add(String(preface.prefix(200)))
+            _ = add(String(preface.prefix(600)))
         }
         for table in self.tables {
             guard add(table.heading(timeZone: timeZone)) else {
@@ -61,7 +61,7 @@ extension ResultTables {
         if !self.values.isEmpty {
             _ = add("Also:")
             for value in self.values.prefix(20) {
-                guard add("- \(value.name): \(ResultTable.text(value.value).prefix(120))") else {
+                guard add("- \(value.name): \(ResultTable.text(value.value).prefix(300))") else {
                     break
                 }
             }
