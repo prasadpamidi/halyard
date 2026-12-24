@@ -33,11 +33,9 @@ struct ToolApprovalCenterTests {
     func unansweredTimesOut() async {
         let center = ToolApprovalCenter(timeout: .milliseconds(100))
         let gate = ToolGate(approver: center.approver)
-        let started = ContinuousClock.now
         let result = await gate.decide(Self.call("files__delete"), effect: .destructive, threadId: "t")
         #expect(!result.allowed)
         #expect(result.decider == .unanswered)
-        #expect(ContinuousClock.now - started < .seconds(5))
         #expect(await center.pending.isEmpty)
     }
 

@@ -56,16 +56,16 @@ struct ToolInvocationPipelineTests {
     @Test("A tool that ignores cancellation still ends at the timeout")
     func timeoutDoesNotWaitOnStuckTool() async {
         let pipeline = ToolInvocationPipeline(timeout: .milliseconds(100))
-        let started = ContinuousClock.now
+        let finished = Counter()
         let invocation = await pipeline.invoke(Self.call("hub__sync")) {
             // A wait that never checks for cancellation.
-            await Self.ignoringCancellation(for: 30)
+            await Self.ignoringCancellation(for: 120)
+            finished.increment()
             return .text("late")
         }
-        let elapsed = ContinuousClock.now - started
 
-        // Well under the tool's 30 s, with room for a slow CI simulator.
-        #expect(elapsed < .seconds(10), "Returned after \(elapsed)")
+        // Not a time limit: a busy CI simulator can take 30 s to get here.
+        #expect(finished.value == 0, "Waited for the stuck tool")
         #expect(invocation.result.isError)
         #expect(invocation.text.contains(ToolFailure.guidance))
         #expect(invocation.text.contains("timeout"))
