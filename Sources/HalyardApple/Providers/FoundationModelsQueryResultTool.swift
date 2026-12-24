@@ -96,8 +96,8 @@
                 )
             }
             let answer = try await self.answer(input.question, form: form)
-            let isNew = await self.given.keep(answer, for: key, id: input.id)
-            return Output(answer: isNew || !isOneTurn ? answer : Self.alreadyGiven)
+            let new = await self.given.keep(answer, for: key, id: input.id)
+            return Output(answer: isOneTurn ? new ?? Self.alreadyGiven : answer)
         }
 
         // MARK: Internal
@@ -288,19 +288,24 @@
             self.answers[key]
         }
 
-        /// Whether `answer` has a line that no earlier one about the result
-        /// `id` had.
-        func keep(_ answer: String, for key: String, id: String) -> Bool {
+        /// `answer` without the lines an earlier one about the result `id`
+        /// had, or `nil` when it had them all. What a line covers ("Over
+        /// 2026-12-14 to 2026-12-20, 7 rows.") stays.
+        func keep(_ answer: String, for key: String, id: String) -> String? {
             // Enough for one turn, whatever the host's tool lives for.
             if self.answers.count >= 20 {
                 self.answers.removeAll()
                 self.lines.removeAll()
             }
             self.answers[key] = answer
-            let new = Set(answer.split(separator: "\n").map(String.init))
-            let isNew = !new.isSubset(of: self.lines[id, default: []])
-            self.lines[id, default: []].formUnion(new)
-            return isNew
+            let earlier = self.lines[id, default: []]
+            let all = answer.split(separator: "\n").map(String.init)
+            self.lines[id, default: []].formUnion(all)
+            guard !earlier.isSuperset(of: all) else {
+                return nil
+            }
+            return all.filter { !earlier.contains($0) || $0.contains("Over ") || $0.hasSuffix(":") }
+                .joined(separator: "\n")
         }
 
         // MARK: Private

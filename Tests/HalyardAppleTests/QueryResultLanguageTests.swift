@@ -46,11 +46,15 @@
         /// lowest, and got all of them each time.
         func testFiguresTheTurnHasAreNotGivenTwice() async {
             let given = GivenAnswers()
-            let first = await given.keep("Over the week.\nTotal 5. Average 1.\nEach ml: 1; 2.", for: "total", id: "a")
-            let fewer = await given.keep("Over the week.\nTotal 5. Average 1.", for: "average", id: "a")
-            let other = await given.keep("Over the month.\nTotal 9. Average 1.", for: "month", id: "a")
-            let elsewhere = await given.keep("Over the week.\nTotal 5. Average 1.", for: "total", id: "b")
-            XCTAssertEqual([first, fewer, other, elsewhere], [true, false, true, true])
+            let week = "Over the week.\nTotal ml: 5.\nEach ml: 1; 2."
+            let first = await given.keep(week, for: "total", id: "a")
+            XCTAssertEqual(first, week)
+            let fewer = await given.keep("Over the week.\nTotal ml: 5.", for: "average", id: "a")
+            XCTAssertNil(fewer)
+            let more = await given.keep("Over the week.\nTotal ml: 5.\nTotal cups: 2.", for: "cups", id: "a")
+            XCTAssertEqual(more, "Over the week.\nTotal cups: 2.")
+            let elsewhere = await given.keep(week, for: "total", id: "b")
+            XCTAssertEqual(elsewhere, week)
         }
 
         // MARK: Private
