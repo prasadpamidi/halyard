@@ -42,6 +42,17 @@
             XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
+        /// The model asked for a week's total, then its average, highest and
+        /// lowest, and got all of them each time.
+        func testFiguresTheTurnHasAreNotGivenTwice() async {
+            let given = GivenAnswers()
+            let first = await given.keep("Over the week.\nTotal 5. Average 1.\nEach ml: 1; 2.", for: "total", id: "a")
+            let fewer = await given.keep("Over the week.\nTotal 5. Average 1.", for: "average", id: "a")
+            let other = await given.keep("Over the month.\nTotal 9. Average 1.", for: "month", id: "a")
+            let elsewhere = await given.keep("Over the week.\nTotal 5. Average 1.", for: "total", id: "b")
+            XCTAssertEqual([first, fewer, other, elsewhere], [true, false, true, true])
+        }
+
         // MARK: Private
 
         private func tool(_ userMessage: String? = nil) -> FoundationModelsQueryResultTool {

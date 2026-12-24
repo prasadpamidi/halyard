@@ -420,10 +420,7 @@ public struct RunawayGuard: Sendable {
     }
 
     /// Whether `error` is the window filling up, by kind or, when a
-    /// provider could not classify it, by its message. FoundationModels
-    /// words it two ways ("Content contains 4,098 tokens, which exceeds
-    /// the maximum allowed context size", "Provided 4,411 tokens, but
-    /// the maximum allowed is 4,096").
+    /// provider could not classify it, by its message (`saysWindowIsFull`).
     public static func isContextOverflow(_ error: any Error) -> Bool {
         guard case let .providerRejected(failure) = error as? AgentError else {
             return false
@@ -431,8 +428,20 @@ public struct RunawayGuard: Sendable {
         if failure.kind == .contextWindowExceeded {
             return true
         }
-        let message = failure.message.lowercased()
-        return message.contains("tokens") && message.contains("maximum allowed")
+        return self.saysWindowIsFull(failure.message)
+    }
+
+    /// Whether a provider's message means the window filled up.
+    /// FoundationModels words it three ways: "Content contains 4,098
+    /// tokens, which exceeds the maximum allowed context size", "Provided
+    /// 4,411 tokens, but the maximum allowed is 4,096", and, behind
+    /// "Resource (Local Model Asset) unavailable", "Retained context (4635
+    /// tokens) leaves no room to generate within the model's 4096-token
+    /// context window".
+    public static func saysWindowIsFull(_ message: String) -> Bool {
+        let message = message.lowercased()
+        return message.contains("tokens")
+            && (message.contains("maximum allowed") || message.contains("leaves no room to generate"))
     }
 
     // MARK: Internal

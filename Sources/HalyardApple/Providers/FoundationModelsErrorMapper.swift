@@ -185,13 +185,12 @@
             retryAfter: Date? = nil
         ) -> AgentError {
             let underlying = ErrorBox(error)
-            // The window filling up is worded "Provided 4,411 tokens, but
-            // the maximum allowed is 4,096" as well as "Content contains
-            // … exceeds the maximum allowed context size"; classify both
-            // as an overflow when the framework's case didn't (S15b).
+            // Classify the window filling up as an overflow when the
+            // framework's case didn't (S15b). It has come as a missing
+            // model asset too.
             let lowered = underlying.message.lowercased()
             let kind: ProviderFailureKind =
-                if kind == .unknown, lowered.contains("tokens"), lowered.contains("maximum allowed") {
+                if [.unknown, .assetsUnavailable].contains(kind), RunawayGuard.saysWindowIsFull(lowered) {
                     .contextWindowExceeded
                 } else if kind == .unknown, Self.isRefusedSession(lowered) {
                     .providerUnavailable

@@ -319,6 +319,12 @@ struct RunawayGuardTests {
         ))
         #expect(RunawayGuard.isContextOverflow(unknown))
         #expect(RunawayGuard.isContextOverflow(Self.overflowError))
+        let asset = AgentError.providerRejected(ProviderFailure(
+            kind: .unknown,
+            message: "Resource (Local Model Asset) unavailable error.::InferenceError::inferenceFailed::Retained "
+                + "context (4635 tokens) leaves no room to generate within the model's 4096-token context window"
+        ))
+        #expect(RunawayGuard.isContextOverflow(asset))
         #expect(!RunawayGuard.isContextOverflow(AgentError.providerFailed("offline")))
     }
 

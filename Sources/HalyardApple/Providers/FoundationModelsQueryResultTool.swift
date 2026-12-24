@@ -85,15 +85,28 @@
                 input.id, input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
+            // Without the user's message the tool may outlive the turn, and
+            // the chat no longer hold the earlier answer.
+            let isOneTurn = self.userMessage?.isEmpty == false
             if let answer = await self.given.answer(to: key) {
-                return Output(answer: "Asked before, with the same answer. Reply to the user with it now: " + answer)
+                return Output(
+                    answer: isOneTurn
+                        ? Self.alreadyGiven
+                        : "Asked before, with the same answer. Reply to the user with it now: " + answer
+                )
             }
             let answer = try await self.answer(input.question, form: form)
-            await self.given.keep(answer, for: key)
-            return Output(answer: answer)
+            let isNew = await self.given.keep(answer, for: key, id: input.id)
+            return Output(answer: isNew || !isOneTurn ? answer : Self.alreadyGiven)
         }
 
         // MARK: Internal
+
+        /// Instead of figures the turn already has. Asked for a week, the
+        /// model called for its total, average, highest and lowest one by
+        /// one, got all four each time, and filled its window.
+        static let alreadyGiven = "The answer above already has these figures. Reply to the user with them now, "
+            + "without calling this again."
 
         /// The user's words decide; the model's rewording says what "it" is
         /// in "and the average?".
@@ -268,23 +281,31 @@
 
     /// What the tool has answered, because the model asked the same
     /// question seven times in one turn, a session each.
-    private actor GivenAnswers {
+    actor GivenAnswers {
         // MARK: Internal
 
         func answer(to key: String) -> String? {
             self.answers[key]
         }
 
-        func keep(_ answer: String, for key: String) {
+        /// Whether `answer` has a line that no earlier one about the result
+        /// `id` had.
+        func keep(_ answer: String, for key: String, id: String) -> Bool {
             // Enough for one turn, whatever the host's tool lives for.
             if self.answers.count >= 20 {
                 self.answers.removeAll()
+                self.lines.removeAll()
             }
             self.answers[key] = answer
+            let new = Set(answer.split(separator: "\n").map(String.init))
+            let isNew = !new.isSubset(of: self.lines[id, default: []])
+            self.lines[id, default: []].formUnion(new)
+            return isNew
         }
 
         // MARK: Private
 
         private var answers: [String: String] = [:]
+        private var lines: [String: Set<String>] = [:]
     }
 #endif

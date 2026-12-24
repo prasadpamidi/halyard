@@ -125,13 +125,16 @@ struct TableQueryFormTests {
         )
         let list = try #require(recent.components(separatedBy: "Each hydration.total_ml: ").last)
         #expect(list.contains("2026-12-19: ") && list.contains("2026-12-20: ") && !list.contains("2026-12-18"))
-        // 21 rows in all: three columns or times of a week.
+        // The first column alone, and 14 rows in all.
         let many = try form.answer(
             columns: ["hydration.total_ml", "hydration.goal_ml"], details: .init(times: [
                 .newest(.init(count: 1, unit: .weeks)), .newest(.init(count: 1, unit: .weeks)),
+                .newest(.init(count: 1, unit: .weeks)),
             ])
         )
-        #expect(many.components(separatedBy: "Each hydration").count - 1 == 3)
+        #expect(many.components(separatedBy: "Each hydration.total_ml").count - 1 == 2)
+        #expect(!many.contains("Each hydration.goal_ml"))
+        #expect(try !form.answer(columns: [], details: .init()).contains("Each "), "It didn't choose")
     }
 
     @Test
