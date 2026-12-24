@@ -118,6 +118,32 @@ struct TableQueryFormTests {
     }
 
     @Test
+    func aShortTimeListsEachDay() throws {
+        let form = try Self.form()
+        let recent = try form.answer(
+            columns: ["hydration.total_ml"], details: .init(times: [.newest(.init(count: 2, unit: .days))])
+        )
+        let list = try #require(recent.components(separatedBy: "Each hydration.total_ml: ").last)
+        #expect(list.contains("2026-12-19: ") && list.contains("2026-12-20: ") && !list.contains("2026-12-18"))
+        // 21 rows in all: three columns or times of a week.
+        let many = try form.answer(
+            columns: ["hydration.total_ml", "hydration.goal_ml"], details: .init(times: [
+                .newest(.init(count: 1, unit: .weeks)), .newest(.init(count: 1, unit: .weeks)),
+            ])
+        )
+        #expect(many.components(separatedBy: "Each hydration").count - 1 == 3)
+    }
+
+    @Test
+    func aLongTimeListsNoDays() throws {
+        let rows = (1 ... 15).map { #"{"date":"2026-12-\#(String(format: "%02d", $0))","ml":\#($0)}"# }
+        let form = try #require(ResultTables(text: "[\(rows.joined(separator: ","))]").flatMap { TableQueryForm($0) })
+        #expect(try !form.answer(columns: ["ml"], details: .init()).contains("Each ml"))
+        #expect(try form.answer(columns: ["ml"], details: .init(times: [.newest(.init(count: 2, unit: .weeks))]))
+            .contains("Each ml: 2026-12-02: 2; "))
+    }
+
+    @Test
     func aDayIsAnsweredWithItsValueAlone() throws {
         let form = try Self.form()
         let day = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-12-14")]))

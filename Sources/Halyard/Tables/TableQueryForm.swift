@@ -88,7 +88,9 @@ public struct TableQueryForm: Sendable {
 
     /// Every figure of `columns` over the times in `details`: the value
     /// on a day, or the total, average, highest and lowest of a longer
-    /// time, and how many rows are above and below each number.
+    /// time, and how many rows are above and below each number. A short
+    /// time also gets the value of each row: asked to show a week, Apple's
+    /// model made up the days it was given only the total of.
     ///
     /// - Parameter columns: From `self.columns`. All of them (the first
     ///   twenty) when empty, for a model that wouldn't choose: Apple's
@@ -96,8 +98,9 @@ public struct TableQueryForm: Sendable {
     public func answer(columns: [String], details: QuestionDetails) throws -> String {
         let columns = columns.isEmpty ? Array(self.columns.prefix(20)) : columns
         let times: [QuestionTime?] = details.times.flatMap { $0.isEmpty ? nil : Array($0.prefix(4)) } ?? [nil]
+        var room = Self.listedRows
         return try times.map { time in
-            let figures = try self.figures(of: columns, over: time, numbers: details.numbers)
+            let figures = try self.figures(of: columns, over: time, numbers: details.numbers, room: &room)
             let goals = details.mentionsGoal ? self.goals(of: columns, over: time) : []
             return ([figures] + goals).joined(separator: "\n")
         }.joined(separator: "\n")
@@ -110,6 +113,12 @@ public struct TableQueryForm: Sendable {
     private static let figureNames: Set<String> = [
         "total", "sum", "average", "avg", "mean", "count", "number", "amount", "value", "max", "min",
     ]
+
+    /// How many rows an answer lists, over all its columns and times;
+    /// each costs about 12 tokens.
+    private static let listedRows = 21
+    /// More rows than this are a trend, for a chart rather than a list.
+    private static let longestList = 14
 
     private let tables: [ResultTable]
     private let timeZone: TimeZone
@@ -161,7 +170,12 @@ public struct TableQueryForm: Sendable {
         return mine.isGoal ? (column, other) : (other, column)
     }
 
-    private func figures(of columns: [String], over time: QuestionTime?, numbers: [Double]) throws -> String {
+    private func figures(
+        of columns: [String],
+        over time: QuestionTime?,
+        numbers: [Double],
+        room: inout Int
+    ) throws -> String {
         var lines: [String] = []
         var scope: String?
         for column in columns {
@@ -173,9 +187,13 @@ public struct TableQueryForm: Sendable {
                     scope = covered
                 }
                 lines.append(line)
+                if let (list, count) = try self.rows(of: column, over: time), count <= room {
+                    lines.append(list)
+                    room -= count
+                }
             } catch TableQueryError.noDays where time != nil {
                 lines.append("The data has no dates, so this covers all of it.")
-                try lines.append(self.figures(of: [column], over: nil, numbers: numbers))
+                try lines.append(self.figures(of: [column], over: nil, numbers: numbers, room: &room))
             }
         }
         return lines.joined(separator: "\n")
@@ -202,6 +220,30 @@ public struct TableQueryForm: Sendable {
             try [TableQuery.Operation.countAbove, .countBelow].map { try workOut($0, threshold: number).statement }
         }
         return (([first.statement] + others + counts).joined(separator: " "), first.scope)
+    }
+
+    /// "Each hydration.total_ml: 2026-12-17: 3040 ml; 2026-12-18: …", or
+    /// `nil` for one day, one row, a long time, or rows with no name.
+    private func rows(of column: String, over time: QuestionTime?) throws -> (list: String, count: Int)? {
+        if case .day = time {
+            return nil
+        }
+        let query = Self.query(column, .total, over: time)
+        let (table, found) = try query.resolve(in: self.tables)
+        let rows = try query.rowsInScope(of: table, timeZone: self.timeZone).0
+        guard 2...Self.longestList ~= rows.count else {
+            return nil
+        }
+        let values = rows.compactMap { row -> String? in
+            let day = table.day(of: row, timeZone: self.timeZone)
+            guard let name = day ?? table.label(of: row, timeZone: self.timeZone) else {
+                return nil
+            }
+            return "\(name): \(row[found.name]?.numberValue.map(found.shown) ?? "none")"
+        }
+        return values.count == rows.count
+            ? ("Each \(found.name): \(values.joined(separator: "; ")).", values.count)
+            : nil
     }
 
     /// How each column did against the goal that lies beside it, one
