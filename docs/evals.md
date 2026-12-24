@@ -1021,9 +1021,17 @@ some are meant (logging water twice), and nothing here needs it.
 
 Open:
 
-- With no step data, the model sometimes says "You didn't hit your step goal"
-  (2 of 14 step questions), once after looking up only the water. The follow-up
-  gate allows no wrong answer, so it fails when this happens.
+- **The model answers from the wrong data.** Asked about steps or calories,
+  which the server doesn't have, it often looks up water and says "You didn't
+  hit your calorie goal". The "no data" gate allows none of this, so `verify`
+  is red until it is fixed. Wording is not enough (14 interleaved rounds, 42
+  answers an arm, read by hand; "not named" asks for the week's priorities,
+  whose capability the question doesn't name):
+
+  | Rules | No data: made up | Not named: gave up without the data |
+  | --- | --- | --- |
+  | ships | 11 of 42 | 0 of 14 (and the router dropped the server 3 times, #130) |
+  | "or returns something other than what was asked ... check that a result says it" | 5 of 42 | 5 of 14 |
 
 ### Previous change (the T1 fix)
 

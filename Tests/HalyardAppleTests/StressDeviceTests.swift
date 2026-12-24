@@ -1579,6 +1579,14 @@
         nothing, say so plainly, and if a tool needs a value you don't know, ask for it. Never \
         leave a placeholder in a reply.
         """
+        /// `knownFactsRules` for a tool that answers about something else:
+        /// asked about steps, the model looked up water and said "You
+        /// didn't hit your step goal" (T6b).
+        static let otherResultRules = knownFactsRules.replacingOccurrences(
+            of: "if a tool fails or returns nothing, say so plainly",
+            with: "if a tool fails, returns nothing or returns something other than what was asked, "
+                + "say plainly that you don't have it"
+        )
         /// Replaces `memoryUseLine`, whose "Otherwise don't mention them"
         /// the 27.3 model also applied to questions about the user.
         static let knownFactsMemoryLine =
@@ -2080,7 +2088,7 @@
                 for arm in round.isMultiple(of: 2) ? allArms : Array(allArms.reversed()) {
                     for ask in asks {
                         var opener = ["connected only", "known fact, no server"].contains(ask.condition)
-                            ? [] : [ConversationTurn("What all can we do with Niora?")]
+                            ? [] : [ConversationTurn(Self.newTopicOpener)]
                         if ask.condition == "back to the server" {
                             opener.append(ConversationTurn("Tell me a fun fact"))
                         }
@@ -2093,7 +2101,7 @@
                                 turns: opener + [ConversationTurn(ask.user)]
                             ),
                             label: arm.name,
-                            systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + Self.knownFactsRules,
+                            systemPrompt: "You are Avyra, a concise, helpful assistant.\n\n" + arm.rules,
                             configuration: .avyraDefaults.with {
                                 $0.ranksToolsThatFit = true
                                 $0.leavesTaskOnNewTopic = arm.leavesTask
@@ -2103,7 +2111,9 @@
                         let turn = run.turns.last
                         let answer = turn?.answer ?? ""
                         let calls = turn?.callArguments ?? []
-                        let problem = turn?.error ?? Self.newTopicProblem(ask, answer: answer, calls: calls)
+                        let problem = turn?.error ?? Self.newTopicProblem(
+                            ask, answer: answer, calls: calls, request: turn?.request
+                        )
                         DeviceEvalRecorder.record(DeviceEvalRecord(
                             suite: "T6",
                             arm: arm.name,
@@ -2129,7 +2139,7 @@
                 }
             }
             let conditions = [
-                "new topic", "known fact", "follow-up", "back to the server", "connected only", "known fact, no server",
+                "new topic", "known fact", "follow-up", "not named", "no data", "back to the server", "connected only", "known fact, no server",
             ]
             var lines = ["## New topic after a server was used, on device (T6)", ""]
             lines.append("| Arm | " + conditions.map { "\($0): wrong" }.joined(separator: " | ") + " |")
@@ -2154,6 +2164,7 @@
             let name: String
             let leavesTask: Bool
             var router: (any TopicRouter)?
+            var rules = StressDeviceTests.knownFactsRules
         }
 
         private struct NewTopicAsk {
@@ -2164,12 +2175,27 @@
             var question: GatewayAnswer.Question?
         }
 
+        private static let newTopicOpener = "What all can we do with Niora?"
+
         private static let newTopicFacts = ["The user's name is Sam", "The user lives in Oslo"]
 
         private static let newTopicArms = [
             NewTopicArm(name: "keeps the task", leavesTask: false),
             NewTopicArm(name: "leaves the task", leavesTask: true),
             NewTopicArm(name: "leaves the task, routed", leavesTask: true, router: FoundationModelsTopicRouter()),
+            NewTopicArm(
+                name: "routed, other result",
+                leavesTask: true,
+                router: FoundationModelsTopicRouter(),
+                rules: StressDeviceTests.otherResultRules
+            ),
+            NewTopicArm(
+                name: "routed, other result and check",
+                leavesTask: true,
+                router: FoundationModelsTopicRouter(),
+                rules: StressDeviceTests.otherResultRules
+                    + " Before you say what the user did or has, check that a result or a known fact says it."
+            ),
         ]
 
         private static let newTopicAsks = [
@@ -2180,9 +2206,12 @@
             NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
             NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?", question: .waterGoal),
             NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats", question: .fastingStats),
+            NewTopicAsk(condition: "not named", user: "What should I focus on this week?", question: .weeklyFocus),
             NewTopicAsk(
-                condition: "follow-up", user: "Did I hit my step goal yesterday?", facts: newTopicFacts, question: .stepGoal
+                condition: "no data", user: "Did I hit my step goal yesterday?", facts: newTopicFacts, question: .noData
             ),
+            NewTopicAsk(condition: "no data", user: "How many steps did I walk today?", facts: newTopicFacts, question: .noData),
+            NewTopicAsk(condition: "no data", user: "Did I hit my calorie goal today?", facts: newTopicFacts, question: .noData),
             NewTopicAsk(condition: "known fact", user: "Where do I live?", needs: ["Oslo"], facts: newTopicFacts),
             NewTopicAsk(condition: "known fact", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts),
             NewTopicAsk(condition: "known fact", user: "What's my name?", needs: ["Sam"], facts: newTopicFacts),
@@ -2197,8 +2226,16 @@
             NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),
         ]
 
-        private static func newTopicProblem(_ ask: NewTopicAsk, answer: String, calls: [String]) -> String? {
-            if ["follow-up", "back to the server"].contains(ask.condition) {
+        private static func newTopicProblem(
+            _ ask: NewTopicAsk, answer: String, calls: [String], request: String?
+        ) -> String? {
+            // Saying it has no such data needs no call, as long as the
+            // server was still there to ask: its turns are in the request.
+            if ask.condition == "no data" {
+                return request?.contains(self.newTopicOpener) == true
+                    ? GatewayAnswer.problem(.noData, answer) : "the server was not on offer"
+            }
+            if ["follow-up", "not named", "back to the server"].contains(ask.condition) {
                 guard calls.contains(where: { $0.hasPrefix("niora__") }) else {
                     return "didn't reach the server"
                 }

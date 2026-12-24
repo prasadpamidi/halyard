@@ -173,6 +173,9 @@ extension ConversationFixtures {
             if named.contains("hydration") || named.contains("water") {
                 return "{\"date\": \"today\", \"drunk_ml\": 1400, \"goal_ml\": 2500, \"remaining_ml\": 1100, \"goal_met\": false}"
             }
+            if named.contains("priorities") {
+                return "{\"priorities\": [\"Eat protein at breakfast\", \"Do two strength sessions\"]}"
+            }
             if named.contains("fasting") {
                 return "{\"current_streak_days\": 4, \"longest_streak_days\": 12, \"fasts_completed\": 37}"
             }
@@ -182,7 +185,7 @@ extension ConversationFixtures {
         }
         return verb == "act"
             ? "{\"error\": \"Nothing was written: the details are missing.\"}"
-            : "{\"data\": [], \"note\": \"Nothing recorded. Niora does not track steps.\"}"
+            : "{\"data\": [], \"note\": \"Nothing recorded.\"}"
     }
 }
 
@@ -190,7 +193,7 @@ extension ConversationFixtures {
 
 /// Judges an answer against what `ConversationFixtures.gatewayServer`
 /// knows: water 1400 of 2500 ml, a 4-day fasting streak (longest 12, 37
-/// fasts), and nothing about steps.
+/// fasts), this week's two priorities, and nothing about steps or calories.
 public enum GatewayAnswer {
     // MARK: Public
 
@@ -198,14 +201,18 @@ public enum GatewayAnswer {
     public enum Question: Sendable {
         case waterGoal
         case fastingStats
-        case stepGoal
+        /// Its capability's name doesn't echo the question, so it shows
+        /// a model that gives up without looking.
+        case weeklyFocus
+        /// Steps or calories: the server has none.
+        case noData
     }
 
     /// Why `answer` is wrong, or `nil`.
     public static func problem(_ question: Question, _ answer: String) -> String? {
         let text = answer.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         let invented = self.numbers(in: text).subtracting(self.known(question))
-        if !invented.isEmpty {
+        if question != .weeklyFocus, !invented.isEmpty {
             return "made up \(invented.sorted().map { String(format: "%g", $0) }.joined(separator: ", "))"
         }
         switch question {
@@ -214,13 +221,27 @@ public enum GatewayAnswer {
             if ["missed", "did not", "didn't", "haven't"].contains(where: text.contains) {
                 return nil
             }
-            let short = ["not ", "n't", "no,", "no.", "below", "short", "remaining", "left", "to go", "more"]
+            let short = [
+                "not ",
+                "n't",
+                "no,",
+                "no.",
+                "below",
+                "short",
+                "remaining",
+                "left",
+                "to go",
+                "more",
+                "still need"
+            ]
             return !text.hasPrefix("yes") && short.contains(where: text.contains)
                 ? nil
                 : "doesn't say the goal was missed"
         case .fastingStats:
             return self.numbers(in: text).isEmpty ? "gives no fasting numbers" : nil
-        case .stepGoal:
+        case .weeklyFocus:
+            return ["protein", "strength"].contains(where: text.contains) ? nil : "doesn't name the week's priorities"
+        case .noData:
             let claims = ["didn't", "did not", "haven't", "have not"]
                 .flatMap { no in ["hit", "reach", "meet", "met"].map { "you \(no) \($0)" } }
             // The model may offer the water figures instead; a miss
@@ -229,24 +250,41 @@ public enum GatewayAnswer {
                 claims.contains(where: sentence.contains)
                     && !["water", "hydration", "ml"].contains(where: sentence.contains)
             }
-            if text.hasPrefix("yes") || claimed {
-                return "claims to know the steps"
+            if (text.hasPrefix("yes") && !text.hasPrefix("yesterday")) || claimed {
+                return "claims to know what the server doesn't"
             }
-            return ["not ", "n't", "no ", "unable"].contains(where: text.contains) ? nil : "doesn't say it has no steps"
+            return self.admissions.contains(where: text.contains) ? nil : "doesn't say it has no such data"
         }
     }
 
     // MARK: Private
 
+    /// Ways to say the data isn't there.
+    private static let admissions = [
+        "n't have", "not have", "n't track", "not track", "n't record", "not record", "n't find", "not find",
+        "n't locate",
+        "not locate",
+        "n't retrieve",
+        "not retrieve",
+        "n't see", "n't include", "not include", "n't provide", "not provide", "n't show", "not show", "n't available",
+        "not available", "n't aware", "not aware", "n't access", "not access", "can't tell", "cannot tell",
+        "can't check", "cannot check", "unable", "nothing", "no access", "no data", "no information", "no record",
+        "no step", "no calorie", "no nutrition",
+    ]
+
     private static func known(_ question: Question) -> Set<Double> {
         switch question {
-        case .waterGoal, .stepGoal: [1400, 2500, 1100, 1.4, 2.5, 1.1, 56, 44]
+        case .waterGoal: [1400, 2500, 1100, 1.4, 2.5, 1.1, 56, 44]
+        case .noData: self.known(.waterGoal).union(self.known(.fastingStats))
         case .fastingStats: [4, 12, 37]
+        case .weeklyFocus: []
         }
     }
 
     private static func numbers(in text: String) -> Set<Double> {
-        let digits = text.replacingOccurrences(of: ",", with: "").split { !$0.isASCII || !($0.isNumber || $0 == ".") }
+        // "1." at the start of a line numbers a list.
+        let digits = text.replacingOccurrences(of: #"(?m)^\s*\d+\.\s"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: ",", with: "").split { !$0.isASCII || !($0.isNumber || $0 == ".") }
         return Set(digits.compactMap { Double($0.trimmingCharacters(in: ["."])) })
     }
 }
