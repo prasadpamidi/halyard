@@ -57,10 +57,12 @@ public enum QueryFormEval {
     /// the number itself, or it rounded to a whole one. Dates don't
     /// count: "2 drinks on Dec 8" doesn't give 8.
     public static func gives(_ expected: Double, in answer: String) -> Bool {
-        let months = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
+        // Whole names, or "8 separate drinks" is a day in September.
+        let months = "jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?"
+            + "|nov(ember)?|dec(ember)?"
         let dates = [
-            #"\d{4}-\d{2}-\d{2}"#, #"(?i)\b(\#(months))[a-z]*\.? \d{1,2}(st|nd|rd|th)?\b(, \d{4}\b)?"#,
-            #"(?i)\b\d{1,2}(st|nd|rd|th)?( of)? (\#(months))[a-z]*\b"#,
+            #"\d{4}-\d{2}-\d{2}"#, #"(?i)\b(\#(months))\.? \d{1,2}(st|nd|rd|th)?\b(, \d{4}\b)?"#,
+            #"(?i)\b\d{1,2}(st|nd|rd|th)?( of)? (\#(months))\b"#,
         ]
         let plain = dates.reduce(answer) { text, date in
             text.replacingOccurrences(of: date, with: " ", options: .regularExpression)
