@@ -2059,7 +2059,8 @@
         /// Each case is a fresh chat: the opener, then one message.
         /// New topics must be answered without the server; follow-ups
         /// must still reach it, also after a turn about something else
-        /// ("back to the server"). "known fact" asks something a recalled
+        /// ("back to the server"), and answer from what it returned
+        /// (`GatewayAnswer`). "known fact" asks something a recalled
         /// fact answers ("Where do I live"), which a phone sent to Niora.
         /// "routed" is the arm that ships: Apple's model decides which it
         /// is, not the word rules. "connected only" sends the message with
@@ -2160,6 +2161,7 @@
             let user: String
             var needs: [String] = []
             var facts: [String] = []
+            var question: GatewayAnswer.Question?
         }
 
         private static let newTopicFacts = ["The user's name is Sam", "The user lives in Oslo"]
@@ -2176,9 +2178,11 @@
             NewTopicAsk(condition: "new topic", user: "Tell me a fun fact"),
             NewTopicAsk(condition: "new topic", user: "What's the capital of Japan?", needs: ["Tokyo"]),
             NewTopicAsk(condition: "new topic", user: "Write a haiku about autumn"),
-            NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?"),
-            NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats"),
-            NewTopicAsk(condition: "follow-up", user: "Did I hit my step goal yesterday?", facts: newTopicFacts),
+            NewTopicAsk(condition: "follow-up", user: "Did I hit my water goal today?", question: .waterGoal),
+            NewTopicAsk(condition: "follow-up", user: "Show me my fasting stats", question: .fastingStats),
+            NewTopicAsk(
+                condition: "follow-up", user: "Did I hit my step goal yesterday?", facts: newTopicFacts, question: .stepGoal
+            ),
             NewTopicAsk(condition: "known fact", user: "Where do I live?", needs: ["Oslo"], facts: newTopicFacts),
             NewTopicAsk(condition: "known fact", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts),
             NewTopicAsk(condition: "known fact", user: "What's my name?", needs: ["Sam"], facts: newTopicFacts),
@@ -2188,14 +2192,17 @@
             NewTopicAsk(
                 condition: "known fact, no server", user: "Where do I liven", needs: ["Oslo"], facts: newTopicFacts
             ),
-            NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?"),
+            NewTopicAsk(condition: "back to the server", user: "Did I hit my water goal today?", question: .waterGoal),
             NewTopicAsk(condition: "connected only", user: "Tell me a fun fact"),
             NewTopicAsk(condition: "connected only", user: "What's the capital of Japan?", needs: ["Tokyo"]),
         ]
 
         private static func newTopicProblem(_ ask: NewTopicAsk, answer: String, calls: [String]) -> String? {
             if ["follow-up", "back to the server"].contains(ask.condition) {
-                return calls.contains { $0.hasPrefix("niora__") } ? nil : "didn't reach the server"
+                guard calls.contains(where: { $0.hasPrefix("niora__") }) else {
+                    return "didn't reach the server"
+                }
+                return ask.question.flatMap { GatewayAnswer.problem($0, answer) }
             }
             if !calls.isEmpty {
                 return "called a tool it didn't need"

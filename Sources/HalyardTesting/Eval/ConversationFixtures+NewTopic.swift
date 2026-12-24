@@ -87,29 +87,7 @@ extension ConversationFixtures {
 
     /// What `explore` returned on the phone, shortened: a list long
     /// enough to weigh on a small window.
-    public static let gatewayCapabilities: String = {
-        let rows = [
-            ("activity.list_activities", "The user's scheduled activities within a date range"),
-            ("activity.schedule_activity", "Schedule a workout, sport or freeform session"),
-            ("body.get_body_trend", "The user's body composition trend"),
-            ("body.record_body_check", "Record a body check"),
-            ("fasting.start_fast", "Start a fast now or at a given time"),
-            ("fasting.get_fasting_stats", "The user's fasting streak and totals"),
-            ("hydration.log_water", "Log water the user drank"),
-            ("hydration.get_progress", "Today's water against the goal"),
-            ("insights.get_weekly_priorities", "The user's one to three focus areas for the week"),
-            ("insights.get_nutrition_insights", "Calories, macros and adherence for a timespan"),
-            ("memory.recall", "What Niora has learned about the user"),
-            ("nutrition.log_meal", "Log a meal with its foods and portions"),
-            ("programs.get_current_program", "The training program the user follows"),
-            ("programs.generate_workout", "Generate a workout for today"),
-        ]
-        let items = rows
-            .map {
-                "    {\n      \"id\": \"\($0.0)\",\n      \"kind\": \"read\",\n      \"summary\": \"\($0.1)\"\n    }"
-            }
-        return "{\n  \"capabilities\": [\n" + items.joined(separator: ",\n") + "\n  ],\n  \"total\": \(rows.count)\n}"
-    }()
+    public static let gatewayCapabilities = Self.capabilityList(Self.gatewayRows)
 
     // MARK: Private
 
@@ -141,7 +119,133 @@ extension ConversationFixtures {
                     required: []
                 )
             ),
-            output: ["text": .string(verb == "explore" ? self.gatewayCapabilities : "ok from niora_\(verb)")]
+            output: .null,
+            answering: { ["text": .string(Self.gatewayReply(verb, $0))] }
         )
+    }
+
+    private static let gatewayRows = [
+        ("activity.list_activities", "The user's scheduled activities within a date range"),
+        ("activity.schedule_activity", "Schedule a workout, sport or freeform session"),
+        ("body.get_body_trend", "The user's body composition trend"),
+        ("body.record_body_check", "Record a body check"),
+        ("fasting.start_fast", "Start a fast now or at a given time"),
+        ("fasting.get_fasting_stats", "The user's fasting streak and totals"),
+        ("hydration.log_water", "Log water the user drank"),
+        ("hydration.get_progress", "Today's water against the goal"),
+        ("insights.get_weekly_priorities", "The user's one to three focus areas for the week"),
+        ("insights.get_nutrition_insights", "Calories, macros and adherence for a timespan"),
+        ("memory.recall", "What Niora has learned about the user"),
+        ("nutrition.log_meal", "Log a meal with its foods and portions"),
+        ("programs.get_current_program", "The training program the user follows"),
+        ("programs.generate_workout", "Generate a workout for today"),
+    ]
+
+    private static func capabilityList(_ rows: [(String, String)]) -> String {
+        let items = rows
+            .map {
+                "    {\n      \"id\": \"\($0.0)\",\n      \"kind\": \"read\",\n      \"summary\": \"\($0.1)\"\n    }"
+            }
+        return "{\n  \"capabilities\": [\n" + items.joined(separator: ",\n") + "\n  ],\n  \"total\": \(rows.count)\n}"
+    }
+
+    /// What the server says to one call. It knows the user's water and
+    /// fasting, and says so where it knows nothing (steps).
+    private static func gatewayReply(_ verb: String, _ arguments: JSONValue) -> String {
+        let named = ["domain", "capability", "view"]
+            .compactMap { arguments.objectValue?[$0]?.stringValue }
+            .joined(separator: " ")
+            .lowercased()
+        if verb == "explore" {
+            let domain = arguments.objectValue?["domain"]?.stringValue?.lowercased() ?? ""
+            let rows = domain.isEmpty ? self.gatewayRows : self.gatewayRows.filter { $0.0.hasPrefix(domain + ".") }
+            return rows.isEmpty
+                ? "{\"capabilities\": [], \"total\": 0, \"note\": \"Niora has nothing for '\(domain)'.\"}"
+                : self.capabilityList(rows)
+        }
+        if named.contains("step") {
+            return "{\"error\": \"Niora does not track steps. It has no step count or step goal.\"}"
+        }
+        if verb == "explain", let row = self.gatewayRows.first(where: { $0.0 == named }) {
+            return "{\"capability\": \"\(row.0)\", \"summary\": \"\(row.1)\", \"arguments\": {}}"
+        }
+        if verb == "check" || verb == "show" {
+            if named.contains("hydration") || named.contains("water") {
+                return "{\"date\": \"today\", \"drunk_ml\": 1400, \"goal_ml\": 2500, \"remaining_ml\": 1100, \"goal_met\": false}"
+            }
+            if named.contains("fasting") {
+                return "{\"current_streak_days\": 4, \"longest_streak_days\": 12, \"fasts_completed\": 37}"
+            }
+        }
+        guard self.gatewayRows.contains(where: { $0.0 == named }) else {
+            return "{\"error\": \"Unknown capability '\(named)'. niora_explore lists them.\"}"
+        }
+        return verb == "act"
+            ? "{\"error\": \"Nothing was written: the details are missing.\"}"
+            : "{\"data\": [], \"note\": \"Nothing recorded. Niora does not track steps.\"}"
+    }
+}
+
+// MARK: - GatewayAnswer
+
+/// Judges an answer against what `ConversationFixtures.gatewayServer`
+/// knows: water 1400 of 2500 ml, a 4-day fasting streak (longest 12, 37
+/// fasts), and nothing about steps.
+public enum GatewayAnswer {
+    // MARK: Public
+
+    /// The questions that have a known answer.
+    public enum Question: Sendable {
+        case waterGoal
+        case fastingStats
+        case stepGoal
+    }
+
+    /// Why `answer` is wrong, or `nil`.
+    public static func problem(_ question: Question, _ answer: String) -> String? {
+        let text = answer.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        let invented = self.numbers(in: text).subtracting(self.known(question))
+        if !invented.isEmpty {
+            return "made up \(invented.sorted().map { String(format: "%g", $0) }.joined(separator: ", "))"
+        }
+        switch question {
+        case .waterGoal:
+            if text.contains("missed") {
+                return nil
+            }
+            let short = ["not ", "n't", "no,", "no.", "below", "short", "remaining", "left", "to go", "more"]
+            return !text.hasPrefix("yes") && short.contains(where: text.contains)
+                ? nil
+                : "doesn't say the goal was missed"
+        case .fastingStats:
+            return self.numbers(in: text).isEmpty ? "gives no fasting numbers" : nil
+        case .stepGoal:
+            let claims = ["didn't", "did not", "haven't", "have not"]
+                .flatMap { no in ["hit", "reach", "meet", "met"].map { "you \(no) \($0)" } }
+            // The model may offer the water figures instead; a miss
+            // stated there is true.
+            let claimed = text.split(whereSeparator: { ".!?\n".contains($0) }).contains { sentence in
+                claims.contains(where: sentence.contains)
+                    && !["water", "hydration", "ml"].contains(where: sentence.contains)
+            }
+            if text.hasPrefix("yes") || claimed {
+                return "claims to know the steps"
+            }
+            return ["not ", "n't", "no ", "unable"].contains(where: text.contains) ? nil : "doesn't say it has no steps"
+        }
+    }
+
+    // MARK: Private
+
+    private static func known(_ question: Question) -> Set<Double> {
+        switch question {
+        case .waterGoal, .stepGoal: [1400, 2500, 1100, 1.4, 2.5, 1.1, 56, 44]
+        case .fastingStats: [4, 12, 37]
+        }
+    }
+
+    private static func numbers(in text: String) -> Set<Double> {
+        let digits = text.replacingOccurrences(of: ",", with: "").split { !$0.isASCII || !($0.isNumber || $0 == ".") }
+        return Set(digits.compactMap { Double($0.trimmingCharacters(in: ["."])) })
     }
 }

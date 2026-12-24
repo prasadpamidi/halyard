@@ -1006,11 +1006,23 @@ word rules for when it can't answer.
 `TopicRoutingDeviceTests` fails above 10% wrong in either half, for either
 mistake, and the T6 gates check the arm that uses it.
 
+**Follow-ups are judged on being true (T6b).** The scripted server answered
+every call with a placeholder ("ok from niora_check"). The model repeated the
+same call until the per-turn limit in 10 of 24 answers, then sometimes said the
+goal was met; the gates passed, since they checked only that the server was
+reached. It now returns water and fasting figures and says it has no steps, and
+`GatewayAnswer` fails an answer that contradicts or adds to them.
+
+With real figures the repeats went away without a change to the harness
+(`testNewTopicOnDevice`, "leaves the task, routed", Mac, macOS 27.3, two runs,
+44 answers): 1 answer made the same call twice and 1 reached the limit, through
+nine mostly different calls about steps. So identical calls are not refused:
+some are meant (logging water twice), and nothing here needs it.
+
 Open:
 
-- **T6b**: follow-ups are judged on reaching the server, not on being true. Its
-  tools return a placeholder, and every arm sometimes answered "Yes, you hit
-  your goal" from it. Needs a server with real-looking data.
+- With no step data, the model still sometimes says "No, you didn't hit your
+  step goal" (1 of 11 step questions).
 
 ### Previous change (the T1 fix)
 
