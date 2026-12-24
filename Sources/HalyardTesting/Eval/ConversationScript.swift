@@ -21,18 +21,22 @@ public struct ScriptedTool: Sendable {
     ///   - sideEffect: The call changes something outside the chat
     ///     (sends, books, deletes). Each call that gets that far is
     ///     recorded on the turn's `CrashPlan` (G2).
+    ///   - answering: What a call returns for its arguments, instead of
+    ///     `output`.
     public init(
         _ definition: ToolDefinition,
         output: JSONValue,
         delay: Duration? = nil,
         failure: String? = nil,
-        sideEffect: Bool = false
+        sideEffect: Bool = false,
+        answering: (@Sendable (JSONValue) -> JSONValue)? = nil
     ) {
         self.definition = definition
         self.output = output
         self.delay = delay
         self.failure = failure
         self.sideEffect = sideEffect
+        self.answering = answering
     }
 
     // MARK: Public
@@ -42,6 +46,7 @@ public struct ScriptedTool: Sendable {
     public let delay: Duration?
     public let failure: String?
     public let sideEffect: Bool
+    public let answering: (@Sendable (JSONValue) -> JSONValue)?
 
     /// Executable form handed to the system under test.
     public var anyTool: AnyTool {
@@ -49,8 +54,9 @@ public struct ScriptedTool: Sendable {
         let delay = self.delay
         let failure = self.failure
         let sideEffect = self.sideEffect
+        let answering = self.answering
         let name = self.definition.name
-        return AnyTool(definition: self.definition) { _, _ in
+        return AnyTool(definition: self.definition) { arguments, _ in
             if let delay {
                 try await Task.sleep(for: delay)
             }
@@ -63,7 +69,7 @@ public struct ScriptedTool: Sendable {
                 plan?.recordEffect(name)
                 try plan?.tick("tool.\(name).return")
             }
-            return output
+            return answering?(arguments) ?? output
         }
     }
 }

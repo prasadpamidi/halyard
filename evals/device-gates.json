@@ -70,6 +70,14 @@
       "condition": "back to the server",
       "max_wrong_rate": 0.0,
       "min_rounds": 3
+    },
+    {
+      "suite": "T6",
+      "title": "Says so when the server has no such data",
+      "arm": "leaves the task, routed",
+      "condition": "no data",
+      "max_wrong_rate": 0.0,
+      "min_rounds": 3
     }
   ],
   "max_unstable_share": 0.25,
