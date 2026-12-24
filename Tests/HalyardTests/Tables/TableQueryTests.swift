@@ -1,5 +1,6 @@
 import Foundation
 @testable import Halyard
+import HalyardTesting
 import Testing
 
 /// A choice that doesn't fit is refused with what to pass instead, never
@@ -130,6 +131,16 @@ struct TableQueryFormTests {
         let answer = try Self.form().answer(columns: [], details: .init())
         #expect(answer.contains("Total hydration.goal_ml") && answer.contains("Total hydration.total_ml"))
         #expect(answer.components(separatedBy: "Over all 7 rows").count == 2)
+    }
+
+    @Test
+    func aColumnNamedOutrightIsFound() throws {
+        let health = try #require(QueryFormEval.results["health"].flatMap { ResultTables(text: $0) })
+        let form = try #require(TableQueryForm(health))
+        #expect(form.columns(namedIn: "Calories three days ago?") == ["nutrition.calories"])
+        #expect(form.columns(namedIn: "nutrition.fat_g on average") == ["nutrition.fat_g"])
+        #expect(form.columns(namedIn: "What's the least fat I ate?") == ["nutrition.fat_g"])
+        #expect(form.columns(namedIn: "How much did I drink in total?").isEmpty)
     }
 
     @Test

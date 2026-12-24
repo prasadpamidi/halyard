@@ -82,14 +82,15 @@
                 throw TableQueryError.noTables(input.id)
             }
             var details = self.details(input.question)
-            var columns: [String] = []
+            var picked: [String] = []
             do {
-                (columns, details) = try await self.fill(form, question: input.question, details: details)
+                (picked, details) = try await self.fill(form, question: input.question, details: details)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 queryLogger.notice("no column picked, so all are answered: \(error)")
             }
+            let columns = self.columns(picked: picked, question: input.question, form: form)
             return try Output(answer: form.answer(columns: columns, details: details))
         }
 
@@ -102,6 +103,16 @@
                 return String(question.prefix(500))
             }
             return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
+        }
+
+        /// The model's pick, then the columns the question names outright.
+        func columns(picked: [String], question: String, form: TableQueryForm) -> [String] {
+            let named = [self.userMessage, question].compactMap(\.self).flatMap(form.columns(namedIn:))
+            return (picked + named).reduce(into: []) { all, column in
+                if !all.contains(column) {
+                    all.append(column)
+                }
+            }
         }
 
         /// What code reads from the question. `times` is `nil` when only
@@ -136,7 +147,7 @@
                 schema: Self.schema(columns: form.columns, asksForTime: asksForTime),
                 options: FoundationModels.GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)
             ).content
-            let columns = try [content.value(String.self, forProperty: "column")]
+            let columns = try content.value([String].self, forProperty: "columns")
             guard asksForTime else {
                 return (columns, details)
             }
@@ -162,7 +173,11 @@
         private static func schema(columns: [String], asksForTime: Bool) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property
             var properties = [
-                Property(name: "column", schema: DynamicGenerationSchema(name: "Column", anyOf: columns)),
+                Property(name: "columns", schema: DynamicGenerationSchema(
+                    arrayOf: DynamicGenerationSchema(name: "Column", anyOf: columns),
+                    minimumElements: 1,
+                    maximumElements: 3
+                )),
             ]
             if asksForTime {
                 properties += [

@@ -44,7 +44,8 @@
                 let read = tool.details(question.text)
                 asked[question.split, default: 0] += 1
                 do {
-                    let (columns, details) = try await tool.fill(form, question: question.text, details: read)
+                    let (picked, details) = try await tool.fill(form, question: question.text, details: read)
+                    let columns = tool.columns(picked: picked, question: question.text, form: form)
                     let answer = try form.answer(columns: columns, details: details)
                     // The column has to be right too: two can share a value.
                     if !columns.contains(question.query.column) || !QueryFormEval.gives(expected, in: answer) {
@@ -53,7 +54,9 @@
                     }
                 } catch {
                     // The tool then answers with every column's figures.
-                    let answer = try form.answer(columns: [], details: read)
+                    let answer = try form.answer(
+                        columns: tool.columns(picked: [], question: question.text, form: form), details: read
+                    )
                     wrong[question.split, default: 0] += 1
                     lines.append(
                         "- \(question.split) \"\(question.text)\": \(String(describing: error).prefix(160)); "

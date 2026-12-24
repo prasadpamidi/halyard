@@ -27,7 +27,10 @@ public struct TableQueryForm: Sendable {
         self.tables = result.tables
         self.timeZone = timeZone
         self.columns = choices.map(\.name)
-        var lines = ["Pick the saved column the question is about."]
+        var lines = [
+            "Pick the saved columns the question is about, best match first. Usually one; add another only when the "
+                + "question asks about several or could mean either.",
+        ]
         for table in result.tables where choices.contains(where: { $0.table == table }) {
             let span = table.span(of: table.rows, timeZone: timeZone).map { ", \($0)" } ?? ", no dates"
             lines.append("Table \(table.name), \(table.rows.count) rows\(span). Columns:")
@@ -55,6 +58,27 @@ public struct TableQueryForm: Sendable {
             + "months. Leave all three out when the question names no time."
     }
 
+    /// The columns `text` names outright, at most three: by the whole name
+    /// ("nutrition.calories") or by the last part of it ("calories",
+    /// "fat" for `fat_g`).
+    ///
+    /// Add them to the model's pick, which was calories burned for "how
+    /// many calories did I have?".
+    public func columns(namedIn text: String) -> [String] {
+        let lowered = text.lowercased()
+        let words = Set(lowered.split { !($0.isLetter || $0.isNumber) }.map(String.init))
+        let named = self.columns.filter { column in
+            if column.contains("."), lowered.contains(column.lowercased()) {
+                return true
+            }
+            let last = column.lowercased().split(separator: ".").last.map(String.init) ?? ""
+            // Two letters are a unit: g, ml, km.
+            let parts = last.split { !($0.isLetter || $0.isNumber) }.map(String.init).filter { $0.count > 2 }
+            return !parts.isEmpty && parts.allSatisfy(words.contains) && !Self.figureNames.isSuperset(of: parts)
+        }
+        return Array(named.prefix(3))
+    }
+
     /// Every figure of `columns` over the times in `details`: the value
     /// on a day, or the total, average, highest and lowest of a longer
     /// time, and how many rows are above and below each number.
@@ -71,6 +95,12 @@ public struct TableQueryForm: Sendable {
     }
 
     // MARK: Private
+
+    /// Words for a figure rather than for what was measured: "protein in
+    /// total" isn't about `hydration.total_ml`.
+    private static let figureNames: Set<String> = [
+        "total", "sum", "average", "avg", "mean", "count", "number", "amount", "value", "max", "min",
+    ]
 
     private let tables: [ResultTable]
     private let timeZone: TimeZone
