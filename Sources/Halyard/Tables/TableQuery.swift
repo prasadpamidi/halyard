@@ -16,12 +16,14 @@ public struct TableQuery: Sendable, Equatable, Codable {
         operation: Operation,
         date: String? = nil,
         period: Period? = nil,
+        span: Span? = nil,
         threshold: Double? = nil
     ) {
         self.column = column
         self.operation = operation
         self.date = date
         self.period = period
+        self.span = span
         self.threshold = threshold
     }
 
@@ -72,6 +74,21 @@ public struct TableQuery: Sendable, Equatable, Codable {
         }
     }
 
+    /// The days from `first` to `last`, both `yyyy-MM-dd` and included.
+    public struct Span: Sendable, Equatable, Codable {
+        // MARK: Lifecycle
+
+        public init(first: String, last: String) {
+            self.first = first
+            self.last = last
+        }
+
+        // MARK: Public
+
+        public let first: String
+        public let last: String
+    }
+
     /// As the table names it, or `table.column` when several tables have
     /// a column of that name.
     public let column: String
@@ -80,6 +97,8 @@ public struct TableQuery: Sendable, Equatable, Codable {
     public let date: String?
     /// The whole table when `nil`.
     public let period: Period?
+    /// Limits the rows to these days, before `period` does.
+    public let span: Span?
     /// For `countBelow` and `countAbove`.
     public let threshold: Double?
 
@@ -102,6 +121,15 @@ public struct TableQuery: Sendable, Equatable, Codable {
         // asked, with nothing to show for it.
         guard self.date == nil else {
             throw TableQueryError.dateNotUsed(self.operation)
+        }
+        if let span = self.span {
+            guard table.dateColumn != nil else {
+                throw TableQueryError.noDays(table.name)
+            }
+            rows = rows.filter { row in
+                table.day(of: row, timeZone: timeZone).map { $0 >= span.first && $0 <= span.last } ?? false
+            }
+            scope = "\(span.first) to \(span.last), \(rows.count) \(rows.count == 1 ? "row" : "rows")"
         }
         if let period = self.period, period.days > 0 {
             guard let newest = rows.compactMap({ table.day(of: $0, timeZone: timeZone) }).max(), newest.count == 10,

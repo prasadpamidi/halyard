@@ -3,6 +3,7 @@
     import FoundationModels
     import Halyard
     import Logging
+    import NaturalLanguage
 
     private let queryLogger = Logger(label: "com.halyard.query-result")
 
@@ -13,7 +14,8 @@
     /// The chat's session fixes its tools before any result arrives, so
     /// their arguments can't list a result's columns. This tool takes the
     /// question, and a second, short session with the real columns and
-    /// operations as closed choices turns it into a `TableQuery`. In that
+    /// operations as closed choices turns it into a `TableQuery`. Which
+    /// days the question means is read by code (`QuestionTime`). In that
     /// setup the model chose right for 46 of 48 questions over sixteen
     /// layouts and 22 of 24 over twenty columns; writing JavaScript for
     /// the same questions it got 3 of 48.
@@ -78,11 +80,20 @@
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
             let result = try await QueryResultTool.tables(of: input.id, in: self.store)
-            guard let form = TableQueryForm(result, timeZone: self.timeZone, now: self.now()) else {
+            let times = Self.times(
+                input.question,
+                userMessage: self.userMessage,
+                timeZone: self.timeZone,
+                now: self.now()
+            )
+            guard let form = TableQueryForm(result, times: times, timeZone: self.timeZone, now: self.now()) else {
                 throw TableQueryError.noTables(input.id)
             }
             do {
-                let query = try await Self.fill(form, question: Self.prompt(input.question, userMessage: self.userMessage))
+                let query = try await Self.fill(
+                    form,
+                    question: Self.prompt(input.question, userMessage: self.userMessage)
+                )
                 return try Output(answer: form.answer(query))
             } catch is CancellationError {
                 throw CancellationError()
@@ -103,12 +114,35 @@
             return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
         }
 
+        /// The times the question names, `nil` when only the model can say:
+        /// `QuestionTime` reads English, and dates written as digits.
+        static func times(
+            _ question: String,
+            userMessage: String? = nil,
+            timeZone: TimeZone,
+            now: Date
+        ) -> [QuestionTime]? {
+            let texts = [userMessage, question].compactMap(\.self).filter { !$0.isEmpty }
+            // The user's words first: the rewording often drops the period.
+            // It counts for "and the average?", which names none.
+            for text in texts {
+                guard let times = QuestionTime.read(text, now: now, timeZone: timeZone) else {
+                    return nil
+                }
+                if !times.isEmpty {
+                    return times
+                }
+            }
+            let language = NLLanguageRecognizer.dominantLanguage(for: texts.first ?? "")
+            return language == nil || language == .english ? [] : nil
+        }
+
         /// `question` as the model fills in `form`.
         static func fill(_ form: TableQueryForm, question: String) async throws -> TableQuery {
             let session = LanguageModelSession(instructions: form.instructions)
             let response = try await session.respond(
                 to: question,
-                schema: self.schema(columns: form.columns),
+                schema: self.schema(for: form),
                 options: FoundationModels.GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)
             )
             let content = response.content
@@ -116,14 +150,19 @@
             guard let operation = TableQuery.Operation(rawValue: operation) else {
                 throw TableQueryError.unknownOperation(operation)
             }
-            let unit = try TableQuery.Period.Unit(rawValue: content.value(String.self, forProperty: "period"))
-            let last = try content.value(Int?.self, forProperty: "last")
+            var date: String?
+            var period: TableQuery.Period?
+            if form.asksForTime {
+                date = try content.value(String?.self, forProperty: "date")
+                let unit = try content.value(String?.self, forProperty: "last_unit")
+                    .flatMap(TableQuery.Period.Unit.init) ?? .days
+                period = try content.value(Int?.self, forProperty: "last").map { .init(count: $0, unit: unit) }
+            }
             return try TableQuery(
                 column: content.value(String.self, forProperty: "column"),
                 operation: operation,
-                date: content.value(String?.self, forProperty: "date"),
-                // "Last week" is a week without a number.
-                period: unit.map { TableQuery.Period(count: max(last ?? 1, 1), unit: $0) },
+                date: date,
+                period: period,
                 threshold: content.value(Double?.self, forProperty: "threshold")
             )
         }
@@ -135,45 +174,47 @@
         private let timeZone: TimeZone
         private let now: @Sendable () -> Date
 
-        private static func schema(columns: [String]) throws -> GenerationSchema {
+        private static func schema(for form: TableQueryForm) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property
             func choice(_ name: String, of values: [String]) -> DynamicGenerationSchema {
                 DynamicGenerationSchema(name: name, anyOf: values)
             }
-            let root = DynamicGenerationSchema(name: "Query", properties: [
-                Property(name: "column", schema: choice("Column", of: columns)),
-                Property(
-                    name: "operation",
-                    schema: choice("Operation", of: TableQuery.Operation.allCases.map(\.rawValue))
-                ),
-                // Required, so the model has to decide. As two optional
-                // fields it left the unit out ("the last three weeks"
-                // became 3 days) or both ("the past fortnight").
-                Property(
-                    name: "period",
-                    description: "What the question limits it to: the newest days, weeks or months, or everything",
-                    schema: choice("Period", of: ["everything"] + TableQuery.Period.Unit.allCases.map(\.rawValue))
-                ),
-                Property(
-                    name: "last",
-                    description: "How many days, weeks or months; leave out for everything",
-                    schema: DynamicGenerationSchema(type: Int.self),
-                    isOptional: true
-                ),
-                Property(
-                    name: "date",
-                    description: "YYYY-MM-DD, only for value_on_date",
-                    schema: DynamicGenerationSchema(type: String.self),
-                    isOptional: true
-                ),
-                Property(
-                    name: "threshold",
-                    description: "Only for count_below and count_above",
-                    schema: DynamicGenerationSchema(type: Double.self),
-                    isOptional: true
-                ),
-            ])
-            return try GenerationSchema(root: root, dependencies: [])
+            var properties = [
+                Property(name: "column", schema: choice("Column", of: form.columns)),
+                Property(name: "operation", schema: choice("Operation", of: form.operations.map(\.rawValue))),
+            ]
+            if form.asksForTime {
+                properties += [
+                    Property(
+                        name: "date",
+                        description: "YYYY-MM-DD, only for value_on_date",
+                        schema: DynamicGenerationSchema(type: String.self),
+                        isOptional: true
+                    ),
+                    Property(
+                        name: "last",
+                        description: "Only when the question names the newest days, weeks or months: how many",
+                        schema: DynamicGenerationSchema(type: Int.self),
+                        isOptional: true
+                    ),
+                    Property(
+                        name: "last_unit",
+                        description: "The unit of last",
+                        schema: choice("Unit", of: TableQuery.Period.Unit.allCases.map(\.rawValue)),
+                        isOptional: true
+                    ),
+                ]
+            }
+            properties.append(Property(
+                name: "threshold",
+                description: "Only for count_below and count_above",
+                schema: DynamicGenerationSchema(type: Double.self),
+                isOptional: true
+            ))
+            return try GenerationSchema(
+                root: DynamicGenerationSchema(name: "Query", properties: properties),
+                dependencies: []
+            )
         }
     }
 #endif

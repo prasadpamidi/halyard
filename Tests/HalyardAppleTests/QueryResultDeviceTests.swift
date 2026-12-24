@@ -35,7 +35,12 @@
             for question in QueryFormEval.questions {
                 let text = try XCTUnwrap(QueryFormEval.results[question.result])
                 let form = try XCTUnwrap(TableQueryForm(
-                    XCTUnwrap(ResultTables(text: text)), timeZone: QueryFormEval.timeZone, now: QueryFormEval.now
+                    XCTUnwrap(ResultTables(text: text)),
+                    times: FoundationModelsQueryResultTool.times(
+                        question.text, timeZone: QueryFormEval.timeZone, now: QueryFormEval.now
+                    ),
+                    timeZone: QueryFormEval.timeZone,
+                    now: QueryFormEval.now
                 ))
                 let expected = try XCTUnwrap(question.expected())
                 asked[question.split, default: 0] += 1

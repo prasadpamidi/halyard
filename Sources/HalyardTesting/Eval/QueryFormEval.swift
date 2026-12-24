@@ -51,7 +51,7 @@ public enum QueryFormEval {
         """,
     ]
 
-    public static let questions: [Question] = Self.dev + Self.dev2 + Self.holdout
+    public static let questions: [Question] = Self.dev + Self.dev2 + Self.dev3 + Self.holdout
 
     /// Whether `answer`, a sentence from the model, gives `expected`:
     /// the number itself, or it rounded to a whole one.
@@ -147,7 +147,8 @@ public enum QueryFormEval {
         Self.about("trips", "How far have I gone by train in total?", "trains.km", .total),
     ].map { $0("dev") }
 
-    private static let holdout: [Question] = [
+    /// Held out until 2026-12-23.
+    private static let dev3: [Question] = [
         Self.health("How much did I drink over the last two weeks?", "hydration.total_ml", .total, last: 14),
         Self.health("Water intake on 2026-11-30?", "hydration.total_ml", .valueOnDate, date: "2026-11-30"),
         Self.health("Best hydration day in the past 10 days?", "hydration.total_ml", .highest, last: 10),
@@ -177,6 +178,48 @@ public enum QueryFormEval {
         Self.about("shops", "Fewest staff in any shop?", "staff", .lowest),
         Self.about("trips", "Total train fares?", "trains.cost", .total),
         Self.about("trips", "Longest flight in km?", "flights.km", .highest),
+    ].map { $0("dev") }
+
+    private static let holdout: [Question] = [
+        Self.health("How much water have I had so far today?", "hydration.total_ml", .valueOnDate, date: "2026-12-20"),
+        Self.health("What did my water come to on Tuesday?", "hydration.total_ml", .valueOnDate, date: "2026-12-15"),
+        Self.health("Give me my mean water intake for the past 12 days.", "hydration.total_ml", .average, last: 12),
+        Self.health("How often did I log more than 6 drinks?", "hydration.logs_count", .countAbove, threshold: 6),
+        Self.health("What's the most I've eaten in a day, calorie-wise?", "nutrition.calories", .highest),
+        Self.health("Calories three days ago?", "nutrition.calories", .valueOnDate, date: "2026-12-17"),
+        Self.health("Protein total since December 14?", "nutrition.protein_g", .total, last: 7),
+        Self.health("Smallest amount of carbs I ate in the last 8 days?", "nutrition.carbs_g", .lowest, last: 8),
+        Self.health("What's my daily fat intake on average?", "nutrition.fat_g", .average),
+        Self.health("How many steps did I manage on Nov 25?", "activity.steps", .valueOnDate, date: "2026-11-25"),
+        Self.health("All my steps put together for the last couple of weeks?", "activity.steps", .total, last: 14),
+        Self.health(
+            "On how many days did I burn over 700 calories?",
+            "activity.kcal_burned",
+            .countAbove,
+            threshold: 700
+        ),
+        Self.health("Biggest calorie burn this week?", "activity.kcal_burned", .highest, last: 7),
+        Self.health(
+            "How long did I exercise the day before yesterday?",
+            "activity.active_min",
+            .valueOnDate,
+            date: "2026-12-18"
+        ),
+        Self.health("How did I sleep last night, in hours?", "sleep.hours", .valueOnDate, date: "2026-12-20"),
+        Self.health("Average sleep over the last four nights?", "sleep.hours", .average, last: 4),
+        Self.health(
+            "How many nights had under 45 minutes of deep sleep?",
+            "sleep.deep_min",
+            .countBelow,
+            threshold: 45
+        ),
+        Self.health("What's the lowest my readiness has dropped to?", "readiness.score", .lowest),
+        Self.health("My HRV on the 10th of December?", "readiness.hrv_ms", .valueOnDate, date: "2026-12-10"),
+        Self.health("Average weight between December 7 and December 20?", "body.weight_kg", .average, last: 14),
+        Self.health("Combien de pas ai-je faits hier ?", "activity.steps", .valueOnDate, date: "2026-12-19"),
+        Self.about("shops", "What is the best rating any shop has?", "rating", .highest),
+        Self.about("shops", "How many shops took fewer than 400 orders?", "sales.orders", .countBelow, threshold: 400),
+        Self.about("trips", "What does a flight cost me on average?", "flights.cost", .average),
     ].map { $0("holdout") }
 
     private static func about(
