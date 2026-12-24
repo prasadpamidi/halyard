@@ -185,13 +185,14 @@ struct TableReader {
     /// steps and millilitres mean nothing.
     private static func spread(_ rows: [Row]) -> [Row] {
         let fields = Set(rows.flatMap(\.keys))
-        guard rows.count > 2,
-              let metric = ["metric", "type", "name", "kind", "measure", "key", "category"]
-                .first(where: fields.contains),
-              let value = ["value", "amount", "val", "quantity", "reading"].first(where: fields.contains),
-              let day = fields.sorted().first(where: { field in
-                  rows.allSatisfy { $0[field]?.stringValue.map(TableDay.isDate) ?? false }
-              }) else {
+        let metricNames = ["metric", "type", "name", "kind", "measure", "key", "category"]
+        let valueNames = ["value", "amount", "val", "quantity", "reading"]
+        let day = fields.sorted().first { field in
+            rows.allSatisfy { $0[field]?.stringValue.map(TableDay.isDate) ?? false }
+        }
+        guard rows.count > 2, let day,
+              let metric = metricNames.first(where: fields.contains),
+              let value = valueNames.first(where: fields.contains) else {
             return rows
         }
         let names = rows.compactMap { $0[metric]?.stringValue }
