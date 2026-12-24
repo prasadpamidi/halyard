@@ -69,6 +69,16 @@ struct TableQueryTests {
     }
 
     @Test
+    func aPeriodTheDataOnlyPartlyCoversSaysSo() throws {
+        let tables = try #require(ResultTables(text: """
+        {"entries":[{"date":"2026-12-23","mood":3},{"date":"2026-12-23","mood":5}]}
+        """)).tables
+        let answer = try TableQuery(column: "mood", operation: .average, period: .init(count: 1, unit: .months))
+            .answer(from: tables)
+        #expect(answer.text.hasSuffix("Over 2026-11-24 to 2026-12-23, 2 rows, all from 2026-12-23."))
+    }
+
+    @Test
     func aThresholdThatIsMetExactlyIsSaid() throws {
         let answer = try TableQuery(column: "total_ml", operation: .countAbove, threshold: 2300)
             .answer(from: Self.tables())

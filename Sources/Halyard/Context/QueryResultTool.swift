@@ -95,7 +95,7 @@ public struct QueryResultTool: Tool {
     public static var inputSchema: JSONSchema {
         .object(
             properties: [
-                "id": .string(description: "The saved result's id, such as result-1a2b3c."),
+                "id": .string(description: "The id the result says it is saved as."),
                 "column": .string(description: "A number column of the result, as listed."),
                 "operation": .string(
                     description: "What to work out.",
@@ -125,8 +125,30 @@ public struct QueryResultTool: Tool {
         return tables
     }
 
+    /// The answer for an id the model made up, or `nil` for one that may
+    /// have been cleared from the store. Not an error: told to call the
+    /// original tool again, Apple's model did so until it ran out of calls,
+    /// over results short enough to have no id.
+    public static func nothingSaved(as id: String) -> Output? {
+        guard id.wholeMatch(of: /result-[0-9a-f]{8}/) == nil else {
+            return nil
+        }
+        return Output(
+            answer: "Nothing is saved as \"\(id)\", so there is nothing to work out. A result that names no id is shown "
+                + "whole: answer from it now. Don't fetch it or ask for this again."
+        )
+    }
+
     public func call(_ input: Input, context _: ToolContext) async throws -> Output {
-        let found = try await Self.tables(of: input.id, in: self.store)
+        let found: ResultTables
+        do {
+            found = try await Self.tables(of: input.id, in: self.store)
+        } catch let error as ToolResultReadError {
+            guard let answer = Self.nothingSaved(as: input.id) else {
+                throw error
+            }
+            return answer
+        }
         guard let operation = TableQuery.Operation(rawValue: input.operation) else {
             throw TableQueryError.unknownOperation(input.operation)
         }

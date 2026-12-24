@@ -154,7 +154,7 @@ public struct TableQuery: Sendable, Equatable, Codable {
             rows = rows.filter { row in
                 table.day(of: row, timeZone: timeZone).map { $0 >= span.first && $0 <= span.last } ?? false
             }
-            scope = "\(span.first) to \(span.last), \(rows.count) \(rows.count == 1 ? "row" : "rows")"
+            scope = Self.scope(from: span.first, to: span.last, of: rows, in: table, timeZone: timeZone)
         }
         if let period = self.period, period.days > 0 {
             guard let newest = rows.compactMap({ table.day(of: $0, timeZone: timeZone) }).max(), newest.count == 10,
@@ -162,7 +162,7 @@ public struct TableQuery: Sendable, Equatable, Codable {
                 throw TableQueryError.noDays(table.name)
             }
             rows = rows.filter { table.day(of: $0, timeZone: timeZone).map { $0 >= first } ?? false }
-            scope = "\(first) to \(newest), \(rows.count) \(rows.count == 1 ? "row" : "rows")"
+            scope = Self.scope(from: first, to: newest, of: rows, in: table, timeZone: timeZone)
         }
         return (rows, scope)
     }
@@ -190,6 +190,23 @@ public struct TableQuery: Sendable, Equatable, Codable {
     }
 
     // MARK: Private
+
+    /// Says so when the rows cover less than was asked for: a month of
+    /// moods that were all from one day was passed on as the month's.
+    private static func scope(
+        from first: String,
+        to last: String,
+        of rows: [[String: JSONValue]],
+        in table: ResultTable,
+        timeZone: TimeZone
+    ) -> String {
+        let asked = first == last ? first : "\(first) to \(last)"
+        let counted = "\(first) to \(last), \(rows.count) \(rows.count == 1 ? "row" : "rows")"
+        guard let covered = table.span(of: rows, timeZone: timeZone), covered != asked else {
+            return counted
+        }
+        return "\(counted), all from \(covered)"
+    }
 
     private func value(
         on date: String?,

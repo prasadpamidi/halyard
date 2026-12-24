@@ -53,7 +53,7 @@
 
         @Generable
         public struct Input: Codable, Sendable {
-            @Guide(description: "The saved result's id, such as result-1a2b3c.")
+            @Guide(description: "The id the result says it is saved as.")
             public var id: String
             @Guide(description: "The user's question, with what to measure and any day, period or number in it.")
             public var question: String
@@ -67,7 +67,7 @@
         public static var inputSchema: JSONSchema {
             .object(
                 properties: [
-                    "id": .string(description: "The saved result's id, such as result-1a2b3c."),
+                    "id": .string(description: "The id the result says it is saved as."),
                     "question": .string(
                         description: "The user's question, with what to measure and any day, period or number in it."
                     ),
@@ -77,7 +77,15 @@
         }
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
-            let result = try await QueryResultTool.tables(of: input.id, in: self.store)
+            let result: ResultTables
+            do {
+                result = try await QueryResultTool.tables(of: input.id, in: self.store)
+            } catch let error as ToolResultReadError {
+                guard let answer = QueryResultTool.nothingSaved(as: input.id) else {
+                    throw error
+                }
+                return answer
+            }
             guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
                 throw TableQueryError.noTables(input.id)
             }

@@ -54,6 +54,17 @@ struct QueryResultToolTests {
         #expect(await policy.bound(result, toolName: "t", readerAvailable: true, queryAvailable: true) == result)
     }
 
+    /// Both came from Apple's model, over results that showed no id.
+    @Test(arguments: ["r1", "result-1a2b3c"])
+    func aMadeUpIdDoesNotAskForTheDataAgain(_ id: String) async throws {
+        let tool = QueryResultTool(store: InMemoryToolResultStore())
+        let answer = try await tool.call(.init(id: id, column: "ml", operation: "total"), context: ToolContext()).answer
+        #expect(answer.contains("Nothing is saved as \"\(id)\"") && answer.contains("Don't fetch it"))
+        await #expect(throws: ToolResultReadError.self, "It was saved once") {
+            try await tool.call(.init(id: "result-1a2b3c4d", column: "ml", operation: "total"), context: ToolContext())
+        }
+    }
+
     @Test
     func withoutTheToolNothingChanges() async {
         let policy = ToolResultPolicy(maxTokens: 500, store: InMemoryToolResultStore())
@@ -87,7 +98,7 @@ struct QueryResultToolTests {
     func aResultThatIsGoneSaysSo() async {
         await #expect(throws: ToolResultReadError.self) {
             try await QueryResultTool(store: InMemoryToolResultStore()).call(
-                .init(id: "result-1", column: "a", operation: "total"), context: ToolContext()
+                .init(id: "result-1a2b3c4d", column: "a", operation: "total"), context: ToolContext()
             )
         }
     }
