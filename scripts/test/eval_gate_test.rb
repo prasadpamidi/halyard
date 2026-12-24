@@ -13,6 +13,25 @@ class EvalGateTest < Minitest::Test
       "passed" => passed, "tool_calls" => 1, "seconds" => 2.0, "answer" => "x", "calls" => [], "reason" => passed ? "" : "r" }
   end
 
+  def test_reads_records_as_utf8_whatever_the_locale
+    before = Encoding.default_external
+    silently { Encoding.default_external = Encoding::US_ASCII }
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "records.jsonl")
+      File.binwrite(path, "{\"answer\":\"You\u2019re short\"}\n")
+      assert_equal "You\u2019re short", EvalGate.load_records(path).first["answer"]
+    end
+  ensure
+    silently { Encoding.default_external = before }
+  end
+
+  def silently
+    verbose, $VERBOSE = $VERBOSE, nil
+    yield
+  ensure
+    $VERBOSE = verbose
+  end
+
   def test_passes_under_the_threshold
     rows = (0..2).flat_map { |r| (1..10).map { |c| rec("c#{c}", r, !(c == 1 && r.zero?)) } }
     outcome = EvalGate.judge(GATE, rows, 0.25)

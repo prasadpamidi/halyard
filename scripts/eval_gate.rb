@@ -28,7 +28,7 @@ module EvalGate
   module_function
 
   def load_records(path)
-    File.readlines(path, chomp: true).reject { |line| line.strip.empty? }.map { |line| JSON.parse(line) }
+    File.readlines(path, chomp: true, encoding: "UTF-8").reject { |line| line.strip.empty? }.map { |line| JSON.parse(line) }
   end
 
   def group_key(record)

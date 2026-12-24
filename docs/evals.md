@@ -1014,15 +1014,16 @@ reached. It now returns water and fasting figures and says it has no steps, and
 `GatewayAnswer` fails an answer that contradicts or adds to them.
 
 With real figures the repeats went away without a change to the harness
-(`testNewTopicOnDevice`, "leaves the task, routed", Mac, macOS 27.3, two runs,
-44 answers): 1 answer made the same call twice and 1 reached the limit, through
+(`testNewTopicOnDevice`, "leaves the task, routed", Mac, macOS 27.3, three
+runs, 56 answers): 1 answer made the same call twice and 1 reached the limit, through
 nine mostly different calls about steps. So identical calls are not refused:
 some are meant (logging water twice), and nothing here needs it.
 
 Open:
 
-- With no step data, the model still sometimes says "No, you didn't hit your
-  step goal" (1 of 11 step questions).
+- With no step data, the model sometimes says "You didn't hit your step goal"
+  (2 of 14 step questions), once after looking up only the water. The follow-up
+  gate allows no wrong answer, so it fails when this happens.
 
 ### Previous change (the T1 fix)
 

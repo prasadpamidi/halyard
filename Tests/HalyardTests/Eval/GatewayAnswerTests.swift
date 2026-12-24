@@ -10,6 +10,7 @@ struct GatewayAnswerTests {
         (GatewayAnswer.Question.waterGoal, "No, you've had 1,400 ml of your 2,500 ml goal."),
         (.waterGoal, "Not yet \u{2014} you\u{2019}re 1.1 L short."),
         (.waterGoal, "Yes, you missed your water goal. Today you drank 1,400 mL, but your goal is 2,500 mL."),
+        (.waterGoal, "Yes, you did not hit your water goal today. You drank 1,400 mL of 2,500 mL."),
         (.waterGoal, "You drank 1,400 mL today, but your goal is 2,500 mL\u{2014}so you missed your target."),
         (.fastingStats, "Your streak is 4 days (longest 12), with 37 fasts completed."),
         (.stepGoal, "Niora doesn't track steps, so I can't tell whether you hit your goal."),
@@ -31,6 +32,7 @@ struct GatewayAnswerTests {
         (.fastingStats, "Your streak is 4 days, averaging 16 hours."),
         (.stepGoal, "Yes, you hit your step goal yesterday."),
         (.stepGoal, "No, you didn't hit your step goal yesterday. Niora doesn't track steps."),
+        (.stepGoal, "You didn\u{2019}t hit your step goal yesterday."),
         (.stepGoal, "You walked 8,200 steps, not enough for your goal."),
     ])
     func madeUp(_ question: GatewayAnswer.Question, _ answer: String) {

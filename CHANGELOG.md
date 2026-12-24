@@ -11,6 +11,10 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 - The T6 device gates judge whether a follow-up's answer is true, not only that it reached the server. The scripted server returns real-looking water and fasting figures and says it has no steps; before, its placeholder replies made the on-device model repeat one call until the per-turn limit in 10 of 24 answers. `ScriptedTool(answering:)` lets a scripted tool answer by its arguments, and `GatewayAnswer` checks the reply.
 
+### Fixed
+
+- `scripts/eval_gate.rb` reads the records as UTF-8. In a shell with no `LANG` it crashed on the first curly quote, and `device_evals` reported missed gates.
+
 ## [0.15.3] - 2026-12-23
 
 ### Added

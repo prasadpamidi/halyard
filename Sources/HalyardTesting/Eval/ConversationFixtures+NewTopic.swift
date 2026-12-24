@@ -210,7 +210,8 @@ public enum GatewayAnswer {
         }
         switch question {
         case .waterGoal:
-            if text.contains("missed") {
+            // "Yes, you did not hit it" is odd but true.
+            if ["missed", "did not", "didn't", "haven't"].contains(where: text.contains) {
                 return nil
             }
             let short = ["not ", "n't", "no,", "no.", "below", "short", "remaining", "left", "to go", "more"]
