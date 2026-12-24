@@ -121,7 +121,7 @@ enum JSONInText {
             .replacingOccurrences(of: "```json", with: "")
             .replacingOccurrences(of: "```", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ",")))
-        return Parsed(value: found.count == 1 ? found[0] : .array(found), preface: preface.isEmpty ? nil : preface)
+        return Parsed(value: Self.joined(found), preface: preface.isEmpty ? nil : preface)
     }
 
     /// `value` with a payload held as text opened up: `{"text": "[…]"}`
@@ -177,6 +177,22 @@ enum JSONInText {
     // MARK: Private
 
     private static let wrapperKeys = ["text", "body", "content", "output"]
+
+    /// Several blocks as one value. One record on each line is a list; an
+    /// object of arguments beside an object of data are two parts of one,
+    /// and as a list they became a table of two rows that added up
+    /// nothing.
+    private static func joined(_ found: [JSONValue]) -> JSONValue {
+        let objects = found.compactMap(\.objectValue)
+        guard found.count > 1 else {
+            return found[0]
+        }
+        guard objects.count == found.count,
+              Set(objects.flatMap(\.keys)).count == objects.map(\.count).reduce(0, +) else {
+            return .array(found)
+        }
+        return .object(objects.reduce(into: [:]) { all, part in all.merge(part) { first, _ in first } })
+    }
 
     private static func decode(_ text: String) -> JSONValue? {
         try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))

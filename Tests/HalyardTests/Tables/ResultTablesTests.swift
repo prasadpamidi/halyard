@@ -130,6 +130,24 @@ struct ResultTablesTests {
         #expect(ResultTables(text: text) == nil)
     }
 
+    @Test
+    func argumentsBesideTheDataAreNotARow() throws {
+        let text = #"""
+        Asked with: {"start_date":"2026-12-17"}
+
+        {"result":{"days":[{"date":"2026-12-17","water":{"total_ml":2000}},{"date":"2026-12-18","water":{"total_ml":1500}}]}}
+        """#
+        let result = try #require(ResultTables(text: text))
+        #expect(result.tables.map(\.name) == ["days"])
+        #expect(result.tables[0].columns.map(\.name) == ["date", "water.total_ml"])
+    }
+
+    @Test
+    func aRecordOnEachLineIsATable() throws {
+        let result = try #require(ResultTables(text: "{\"day\":\"2026-12-17\",\"n\":1}\n{\"day\":\"2026-12-18\",\"n\":2}"))
+        #expect(result.tables.map(\.rows.count) == [2])
+    }
+
     @Test(arguments: WeekLayouts.all.indices)
     func aChartGetsTheWeek(_ index: Int) throws {
         let main = try #require(ResultTables(text: WeekLayouts.all[index].text)?.main)

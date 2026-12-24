@@ -118,4 +118,17 @@ struct QueryResultToolTests {
         #expect(try await Self.names(offeredFor: "how much water did I drink") == ["get_hydration", "query_result"])
         #expect(try await Self.names(offeredFor: "tell me a joke").isEmpty)
     }
+
+    /// Apple's model wrote 13 of an id's 16 characters, three times over.
+    @Test
+    func aMiscopiedIdFindsItsResult() async {
+        let store = InMemoryToolResultStore()
+        let id = ToolResultDigest.reference(for: "one")
+        #expect(id.count == "result-".count + 8)
+        await store.save("one", id: id)
+        await store.save("two", id: ToolResultDigest.reference(for: "two"))
+        #expect(await store.text(id: String(id.dropLast())) == "one")
+        #expect(await store.text(id: String(id.dropLast(4))) == nil)
+        #expect(await store.text(id: "result-1") == nil)
+    }
 }

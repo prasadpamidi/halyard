@@ -15,6 +15,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Changed
 
 - `TabularExtraction` reads results with `ResultTables` first, so data nested in each row, keyed by date, in parallel lists or written as text can be charted. Nested values are columns named by their path (`hydration.total_ml`), and envelope names (`data`, `result`, `text`) are left out of `path`.
+- Ids of saved tool results are 8 characters instead of 16, and `InMemoryToolResultStore` finds a result by an id with one or two characters wrong, because Apple's model miscopied them.
 
 ## [0.15.3] - 2026-12-23
 
