@@ -44,8 +44,9 @@ public struct TableQueryForm: Sendable {
         }
         lines.append(
             "Operations: value_on_date (needs date), highest, lowest, average, total, "
-                + "count_below and count_above (need threshold). last and last_unit limit it to the newest rows; "
-                + "leave them out for the whole period. Leave out fields the question doesn't need."
+                + "count_below and count_above (need threshold). period and last limit it to the newest rows: "
+                + "\"last week\" is weeks, 1; \"past 10 days\" is days, 10; a question that names no period is "
+                + "everything. Leave out fields the question doesn't need."
         )
         self.instructions = lines.joined(separator: "\n")
     }

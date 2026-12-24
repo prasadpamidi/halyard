@@ -48,6 +48,8 @@
                         lines.append("- \(question.split) \"\(question.text)\": \(query) -> \(answer)")
                     }
                 } catch {
+                    // The tool then answers with every column's figures.
+                    lines.append("- fallback has the number: \(QueryFormEval.gives(expected, in: form.overview))")
                     wrong[question.split, default: 0] += 1
                     lines.append("- \(question.split) \"\(question.text)\": \(String(describing: error).prefix(160))")
                 }
@@ -94,7 +96,7 @@
         // MARK: Private
 
         /// Returns the month of data, whatever it is asked for.
-        private struct HistoryTool: GenerableTool {
+        fileprivate struct HistoryTool: GenerableTool {
             @Generable
             struct Input: Codable, Sendable {
                 @Guide(description: "How many days back to read.")
@@ -122,9 +124,9 @@
             let provider = FoundationModelsProvider(typedTools: kits.map(\.factory))
             let agent = Agent(config: AgentConfig(
                 provider: provider,
+                tools: kits.map(\.anyTool),
                 systemPrompt: "You are a concise, helpful assistant with the user's own health records at hand. "
                     + "Today is 2026-12-20.",
-                tools: kits.map(\.anyTool),
                 contextAssembler: DefaultContextAssembler()
             ))
             var answer = ""

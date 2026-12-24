@@ -95,15 +95,14 @@
             guard let operation = TableQuery.Operation(rawValue: operation) else {
                 throw TableQueryError.unknownOperation(operation)
             }
+            let unit = try TableQuery.Period.Unit(rawValue: content.value(String.self, forProperty: "period"))
             let last = try content.value(Int?.self, forProperty: "last")
-            let unit = try content.value(String?.self, forProperty: "last_unit")
             return try TableQuery(
                 column: content.value(String.self, forProperty: "column"),
                 operation: operation,
                 date: content.value(String?.self, forProperty: "date"),
-                period: last.map { count in
-                    TableQuery.Period(count: count, unit: unit.flatMap(TableQuery.Period.Unit.init) ?? .days)
-                },
+                // "Last week" is a week without a number.
+                period: unit.map { TableQuery.Period(count: max(last ?? 1, 1), unit: $0) },
                 threshold: content.value(Double?.self, forProperty: "threshold")
             )
         }
@@ -124,22 +123,24 @@
                     name: "operation",
                     schema: choice("Operation", of: TableQuery.Operation.allCases.map(\.rawValue))
                 ),
+                // Required, so the model has to decide. As two optional
+                // fields it left the unit out ("the last three weeks"
+                // became 3 days) or both ("the past fortnight").
                 Property(
-                    name: "date",
-                    description: "YYYY-MM-DD, only for value_on_date",
-                    schema: DynamicGenerationSchema(type: String.self),
-                    isOptional: true
+                    name: "period",
+                    description: "What the question limits it to: the newest days, weeks or months, or everything",
+                    schema: choice("Period", of: ["everything"] + TableQuery.Period.Unit.allCases.map(\.rawValue))
                 ),
                 Property(
                     name: "last",
-                    description: "Only when the question names the newest days, weeks or months: how many",
+                    description: "How many days, weeks or months; leave out for everything",
                     schema: DynamicGenerationSchema(type: Int.self),
                     isOptional: true
                 ),
                 Property(
-                    name: "last_unit",
-                    description: "The unit of last",
-                    schema: choice("Unit", of: TableQuery.Period.Unit.allCases.map(\.rawValue)),
+                    name: "date",
+                    description: "YYYY-MM-DD, only for value_on_date",
+                    schema: DynamicGenerationSchema(type: String.self),
                     isOptional: true
                 ),
                 Property(
