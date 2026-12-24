@@ -129,6 +129,7 @@ extension Agent {
             timeout: self.config.toolTimeout,
             resultPolicy: self.resolvedToolResultPolicy,
             readerAvailable: self.config.tool(named: ReadToolResultTool.name) != nil,
+            queryAvailable: self.config.tool(named: QueryResultTool.name) != nil,
             onInvocation: self.config.onToolInvocation
         )
     }

@@ -74,6 +74,8 @@ public struct ToolInvocationPipeline: Sendable {
     ///     results whole.
     ///   - readerAvailable: Whether the model can call
     ///     `ReadToolResultTool`, so a digest's footer offers it.
+    ///   - queryAvailable: Whether the model can call
+    ///     `QueryResultTool`, so results with rows of numbers offer it.
     ///   - onInvocation: Told about every call once it has ended.
     ///   - scope: The ledger calls are journaled to (G2) and the gate
     ///     that decides them (G3). By
@@ -83,12 +85,14 @@ public struct ToolInvocationPipeline: Sendable {
         timeout: Duration = .seconds(60),
         resultPolicy: ToolResultPolicy? = nil,
         readerAvailable: Bool = false,
+        queryAvailable: Bool = false,
         onInvocation: (@Sendable (ToolInvocation) -> Void)? = nil,
         scope: ToolCallScope? = ToolCallScope.current
     ) {
         self.timeout = timeout
         self.resultPolicy = resultPolicy
         self.readerAvailable = readerAvailable
+        self.queryAvailable = queryAvailable
         self.onInvocation = onInvocation
         self.scope = scope
         self.turnStop = TurnStop.current
@@ -119,6 +123,7 @@ public struct ToolInvocationPipeline: Sendable {
     public let timeout: Duration
     public let resultPolicy: ToolResultPolicy?
     public let readerAvailable: Bool
+    public let queryAvailable: Bool
     public let onInvocation: (@Sendable (ToolInvocation) -> Void)?
     public let scope: ToolCallScope?
     /// The stop of the turn this pipeline was made in (H3), which waits
@@ -436,15 +441,26 @@ public struct ToolInvocationPipeline: Sendable {
 
     private func bound(_ text: String, toolName: String, allowance: ToolResultAllowance?) async -> String {
         // The reader's own pages are already bounded; digesting one
-        // again would hand the model a reference to a reference.
-        guard toolName != ReadToolResultTool.name else {
+        // again would hand the model a reference to a reference. A
+        // query's answer is one sentence.
+        guard toolName != ReadToolResultTool.name, toolName != QueryResultTool.name else {
             return text
         }
         if let allowance {
-            return await allowance.bound(text, toolName: toolName, readerAvailable: self.readerAvailable)
+            return await allowance.bound(
+                text,
+                toolName: toolName,
+                readerAvailable: self.readerAvailable,
+                queryAvailable: self.queryAvailable
+            )
         }
         if let policy = self.resultPolicy {
-            return await policy.bound(text, toolName: toolName, readerAvailable: self.readerAvailable)
+            return await policy.bound(
+                text,
+                toolName: toolName,
+                readerAvailable: self.readerAvailable,
+                queryAvailable: self.queryAvailable
+            )
         }
         return text
     }

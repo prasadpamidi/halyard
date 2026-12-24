@@ -224,7 +224,7 @@ public enum VegaLiteCompiler {
             "field": .string(Self.escaped(name)),
             "type": .string(type.rawValue),
             // What people read: "heart rate", not "heart_rate".
-            "title": .string(name.replacingOccurrences(of: "_", with: " ")),
+            "title": .string(name.replacing(/[_.]/, with: " ")),
         ]
         // JavaScript reads "2026-01-02" as midnight UTC and Vega draws
         // it in local time, so west of Greenwich every day would be

@@ -7,6 +7,15 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Added
+
+- Exact numbers from tool results made of rows. `ResultTables` reads a result into tables, `TableQuery` works out one value over them, and `QueryResultTool` (`query_result`) lets a model ask for it by picking a column and an operation. With the tool registered, a result too large to show is described (its columns, their ranges and the newest rows) instead of cut to its start, and every result with rows of numbers offers the tool. **Hosts have to register it**; without it nothing changes. On Apple's model, register `FoundationModelsQueryResultTool` instead. It takes the question, and the model only picks the result's column, in a second, short session. `QuestionDetails` reads the days and numbers in an English question in code, and the answer gives every figure over them, because the model misread "two weeks" as two days and chose "highest" for averages and totals. A question about a goal gets the comparison too, and the same question again gets the same answer without a second session. Give it the user's message, which the chat's model tends to reword wrongly.
+- `QueryFormEval`: labelled questions over made-up results, to score a model that fills in the form.
+
+### Changed
+
+- `TabularExtraction` reads results with `ResultTables` first, so data nested in each row, keyed by date, in parallel lists or written as text can be charted. Nested values are columns named by their path (`hydration.total_ml`), and envelope names (`data`, `result`, `text`) are left out of `path`.
+
 ## [0.15.3] - 2026-12-23
 
 ### Added

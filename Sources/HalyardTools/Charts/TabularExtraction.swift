@@ -12,7 +12,10 @@ import Halyard
 /// reshapes it — asking it to transcribe rows is asking it to invent
 /// them.
 ///
-/// So the host looks. The rules are deliberately dull and predictable,
+/// So the host looks. `ResultTables` reads the layouts it knows, with
+/// nested values as columns of their own (`hydration.total_ml`) and
+/// numbers written as text as numbers. What it finds no numbers in goes
+/// through the rules below, which are deliberately dull and predictable,
 /// because a surprising rule here produces a chart of the wrong data,
 /// which is worse than no chart.
 public enum TabularExtraction {
@@ -49,6 +52,9 @@ public enum TabularExtraction {
         from value: JSONValue,
         maximumRows: Int = TabularExtraction.defaultMaximumRows
     ) -> Extraction? {
+        if let table = ResultTables(value, maximumRows: maximumRows).main, !table.numberColumns.isEmpty {
+            return Extraction(rows: table.rows, path: table.path, truncatedFrom: table.truncatedFrom)
+        }
         guard let found = self.search(value, depth: 0, path: []) else {
             return nil
         }

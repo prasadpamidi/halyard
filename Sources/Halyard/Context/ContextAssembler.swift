@@ -601,8 +601,21 @@ public struct DefaultContextAssembler: ContextAssembler {
         budget: ContextBudget,
         route: TopicRoute
     ) async -> [AnyTool] {
-        let selected = await self.rankTools(from: tools, state: state, budget: budget, route: route)
-        let required = self.pinnedToolNames.union(Self.invokedToolNames(in: state.messages))
+        // A question never reads like the query tool's description, so
+        // ranking can't choose it. It goes wherever a tool that could
+        // return data goes, and nowhere else.
+        let query = tools.first { $0.name == QueryResultTool.name }
+        var selected = await self.rankTools(
+            from: query == nil ? tools : tools.filter { $0.name != QueryResultTool.name },
+            state: state,
+            budget: budget,
+            route: route
+        )
+        var required = self.pinnedToolNames.union(Self.invokedToolNames(in: state.messages))
+        if let query, !selected.isEmpty || required.contains(query.name) {
+            selected.append(query)
+            required.insert(query.name)
+        }
         return self.fitToolShare(selected, required: required, ceiling: budget.toolTokenLimit)
     }
 
