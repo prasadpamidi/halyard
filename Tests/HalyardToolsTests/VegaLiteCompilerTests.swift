@@ -149,7 +149,7 @@ final class VegaLiteCompilerTests: XCTestCase {
             rows: [["city": .string("Dublin"), "temp.max[c]": .integer(1)]]
         )
         XCTAssertEqual(Self.channel("y", in: spec)?["field"], .string(#"temp\.max\[c\]"#))
-        XCTAssertEqual(Self.channel("y", in: spec)?["title"], .string("temp.max[c]"))
+        XCTAssertEqual(Self.channel("y", in: spec)?["title"], .string("temp max[c]"))
     }
 
     /// Apple's model fills the optional series with the x field.

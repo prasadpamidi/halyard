@@ -82,6 +82,7 @@
                 throw TableQueryError.noTables(input.id)
             }
             var details = self.details(input.question)
+            let namedDays = details.namedDays
             var picked: [String] = []
             do {
                 (picked, details) = try await self.fill(form, question: input.question, details: details)
@@ -91,7 +92,8 @@
                 queryLogger.notice("no column picked, so all are answered: \(error)")
             }
             let columns = self.columns(picked: picked, question: input.question, form: form)
-            return try Output(answer: form.answer(columns: columns, details: details))
+            let answer = try form.answer(columns: columns, details: details)
+            return Output(answer: [namedDays, answer].compactMap(\.self).joined(separator: " "))
         }
 
         // MARK: Internal

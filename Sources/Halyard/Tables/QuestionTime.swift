@@ -33,6 +33,19 @@ public struct QuestionDetails: Sendable, Equatable {
     /// The numbers that belong to no time: 2500 in "over 2,500 ml".
     public var numbers: [Double]
 
+    /// "The question is about Friday 2026-12-18.", to put before an
+    /// answer: a model that worked "Friday" out as another day didn't
+    /// believe the right row. `nil` when it names no single days.
+    public var namedDays: String? {
+        let days = (self.times ?? []).compactMap { time -> String? in
+            guard case let .day(day) = time, let number = TableDay.number(of: day) else {
+                return nil
+            }
+            return "\(QuestionTime.weekday(of: number)) \(day)"
+        }
+        return days.isEmpty ? nil : "The question is about \(days.joined(separator: " and "))."
+    }
+
     // MARK: Private
 
     /// "2500", "7.5", "100g", "10k".
@@ -64,6 +77,11 @@ public enum QuestionTime: Sendable, Equatable {
 
     // MARK: Internal
 
+    static func weekday(of number: Int) -> String {
+        // 1970-01-01 was a Thursday, the fourth day.
+        Reader.weekdays[((number + 3) % 7 + 7) % 7].capitalized
+    }
+
     /// Whether `text` holds something only a time would, read or not.
     static func isTimeWord(_ word: String) -> Bool {
         self.timeWords.contains(word) || word.wholeMatch(of: /\d{1,2}\/\d{1,2}(\/\d{2,4})?/) != nil
@@ -81,6 +99,10 @@ public enum QuestionTime: Sendable, Equatable {
         }
 
         // MARK: Internal
+
+        static let weekdays = [
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        ]
 
         let words: [String]
         let today: String
@@ -112,9 +134,6 @@ public enum QuestionTime: Sendable, Equatable {
         private static let months = [
             "january", "february", "march", "april", "may", "june",
             "july", "august", "september", "october", "november", "december",
-        ]
-        private static let weekdays = [
-            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
         ]
         private static let numbers = [
             "a": 1, "one": 1, "couple": 2, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,

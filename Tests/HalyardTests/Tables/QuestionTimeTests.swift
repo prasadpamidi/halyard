@@ -54,6 +54,12 @@ struct QuestionTimeTests {
     }
 
     @Test
+    func theDayIsSaidWithItsWeekday() {
+        #expect(self.details("Calories on Friday?").namedDays == "The question is about Friday 2026-12-18.")
+        #expect(self.details("Calories last week?").namedDays == nil)
+    }
+
+    @Test
     func twoTimesAreBothRead() {
         #expect(self.read("Did I drink more this week than last week?") == [
             .span(from: "2026-12-14", to: "2026-12-20"), .span(from: "2026-12-07", to: "2026-12-13"),
