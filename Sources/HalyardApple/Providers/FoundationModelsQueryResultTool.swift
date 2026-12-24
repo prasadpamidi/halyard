@@ -47,6 +47,7 @@
             self.userMessage = userMessage
             self.timeZone = timeZone
             self.now = now
+            self.madeAt = Date()
         }
 
         // MARK: Public
@@ -77,9 +78,19 @@
         }
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
+            // Without the user's message the tool may outlive the turn, and
+            // the chat no longer hold the earlier answer.
+            let isOneTurn = self.userMessage?.isEmpty == false
+            var id = input.id
+            // "latest" is what the chart tool takes; the data fetched this
+            // turn is what the model means by any id it makes up.
+            if isOneTurn, await self.store.text(id: id) == nil,
+               let newest = await self.store.newestId(savedSince: self.madeAt) {
+                id = newest
+            }
             let result: ResultTables
             do {
-                result = try await QueryResultTool.tables(of: input.id, in: self.store)
+                result = try await QueryResultTool.tables(of: id, in: self.store)
             } catch let error as ToolResultReadError {
                 guard let answer = QueryResultTool.nothingSaved(as: input.id) else {
                     throw error
@@ -87,15 +98,12 @@
                 return answer
             }
             guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
-                throw TableQueryError.noTables(input.id)
+                throw TableQueryError.noTables(id)
             }
             let key = [
-                input.id, input.question.lowercased(), self.userMessage ?? "",
+                id, input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
-            // Without the user's message the tool may outlive the turn, and
-            // the chat no longer hold the earlier answer.
-            let isOneTurn = self.userMessage?.isEmpty == false
             if let answer = await self.given.answer(to: key) {
                 return Output(
                     answer: isOneTurn
@@ -104,7 +112,7 @@
                 )
             }
             let answer = try await self.answer(input.question, form: form)
-            let new = await self.given.keep(answer, for: key, id: input.id)
+            let new = await self.given.keep(answer, for: key, id: id)
             return Output(answer: isOneTurn ? new ?? Self.alreadyGiven : answer)
         }
 
@@ -235,6 +243,7 @@
         // MARK: Private
 
         private let store: any ToolResultStore
+        private let madeAt: Date
         private let userMessage: String?
         private let timeZone: TimeZone
         private let now: @Sendable () -> Date

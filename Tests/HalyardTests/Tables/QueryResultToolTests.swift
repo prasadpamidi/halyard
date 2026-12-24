@@ -66,6 +66,19 @@ struct QueryResultToolTests {
     }
 
     @Test
+    func theNewestResultIsFoundUnlessItIsOld() async {
+        let store = InMemoryToolResultStore()
+        let start = Date()
+        #expect(await store.newestId(savedSince: start) == nil)
+        await store.save("a", id: "first")
+        await store.save("b", id: "second")
+        #expect(await store.newestId(savedSince: start) == "second")
+        await store.save("a", id: "first")
+        #expect(await store.newestId(savedSince: start) == "first")
+        #expect(await store.newestId(savedSince: Date().addingTimeInterval(60)) == nil)
+    }
+
+    @Test
     func withoutTheToolNothingChanges() async {
         let policy = ToolResultPolicy(maxTokens: 500, store: InMemoryToolResultStore())
         let text = await policy.bound(Self.month(), toolName: "t", readerAvailable: false)

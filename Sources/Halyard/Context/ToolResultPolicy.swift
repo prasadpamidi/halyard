@@ -165,6 +165,15 @@ public struct ToolResultPolicy: Sendable {
 public protocol ToolResultStore: Sendable {
     func save(_ text: String, id: String) async
     func text(id: String) async -> String?
+    /// The id of the result saved last, if that was after `date`. For a
+    /// model that asks for "latest" or makes an id up. `nil` by default.
+    func newestId(savedSince date: Date) async -> String?
+}
+
+extension ToolResultStore {
+    public func newestId(savedSince _: Date) async -> String? {
+        nil
+    }
 }
 
 // MARK: - InMemoryToolResultStore
@@ -188,6 +197,7 @@ public actor InMemoryToolResultStore: ToolResultStore {
     public static let shared = InMemoryToolResultStore()
 
     public func save(_ text: String, id: String) {
+        self.lastSaved = Date()
         guard self.texts[id] == nil else {
             // Same id means same content; refresh its age.
             self.order.removeAll { $0 == id }
@@ -216,9 +226,15 @@ public actor InMemoryToolResultStore: ToolResultStore {
         return close.count == 1 ? self.texts[close[0]] : nil
     }
 
+    /// `async` so that it is chosen over the protocol's default.
+    public func newestId(savedSince date: Date) async -> String? {
+        self.lastSaved >= date ? self.order.last : nil
+    }
+
     // MARK: Private
 
     private let capacity: Int
+    private var lastSaved = Date.distantPast
     private var texts: [String: String] = [:]
     private var order: [String] = []
     private var used = 0

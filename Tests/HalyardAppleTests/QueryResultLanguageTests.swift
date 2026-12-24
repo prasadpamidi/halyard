@@ -57,6 +57,23 @@
             XCTAssertEqual(elsewhere, week)
         }
 
+        /// Runs no model: one result is too short to have been saved, the
+        /// other has no numbers to pick from.
+        func testAMadeUpIdMeansTheDataOfThisTurn() async throws {
+            let store = InMemoryToolResultStore()
+            await store.save("Sunny all week.", id: "result-0a0a0a0a")
+            let tool = FoundationModelsQueryResultTool(store: store, userMessage: "How much water?")
+            let nothing = try await tool.call(.init(id: "latest", question: "total water"), context: ToolContext())
+            XCTAssertTrue(nothing.answer.hasPrefix("Nothing is saved as \"latest\""), nothing.answer)
+            await store.save("Rain all week.", id: "result-0b0b0b0b")
+            do {
+                _ = try await tool.call(.init(id: "latest", question: "total water"), context: ToolContext())
+                XCTFail("Expected noTables")
+            } catch {
+                XCTAssertEqual(error as? TableQueryError, .noTables("result-0b0b0b0b"))
+            }
+        }
+
         // MARK: Private
 
         private func tool(_ userMessage: String? = nil) -> FoundationModelsQueryResultTool {

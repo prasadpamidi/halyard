@@ -134,8 +134,8 @@ public struct QueryResultTool: Tool {
             return nil
         }
         return Output(
-            answer: "Nothing is saved as \"\(id)\", so there is nothing to work out. A result that names no id is shown "
-                + "whole: answer from it now. Don't fetch it or ask for this again."
+            answer: "Nothing is saved as \"\(id)\", but the data you fetched is complete: a result that names no id is "
+                + "shown whole. Answer the user from it now. Don't fetch it or ask for this again."
         )
     }
 
