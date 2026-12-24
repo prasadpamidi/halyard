@@ -29,12 +29,24 @@
     public struct FoundationModelsQueryResultTool: GenerableTool {
         // MARK: Lifecycle
 
+        /// - Parameters:
+        ///   - store: The store the policies save to.
+        ///   - userMessage: What the user wrote this turn. Pass it when you
+        ///     can: the chat's model rewords the question for the tool, and
+        ///     "calories eaten in the last week" reached it as a sum over
+        ///     the whole month.
+        ///   - timeZone: The user's.
+        ///   - now: The clock "today" and "yesterday" are read from.
         public init(
             store: any ToolResultStore = InMemoryToolResultStore.shared,
-            timeZone: TimeZone = .current
+            userMessage: String? = nil,
+            timeZone: TimeZone = .current,
+            now: @escaping @Sendable () -> Date = { Date() }
         ) {
             self.store = store
+            self.userMessage = userMessage
             self.timeZone = timeZone
+            self.now = now
         }
 
         // MARK: Public
@@ -66,11 +78,11 @@
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
             let result = try await QueryResultTool.tables(of: input.id, in: self.store)
-            guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
+            guard let form = TableQueryForm(result, timeZone: self.timeZone, now: self.now()) else {
                 throw TableQueryError.noTables(input.id)
             }
             do {
-                let query = try await Self.fill(form, question: input.question)
+                let query = try await Self.fill(form, question: Self.prompt(input.question, userMessage: self.userMessage))
                 return try Output(answer: form.answer(query))
             } catch is CancellationError {
                 throw CancellationError()
@@ -82,11 +94,20 @@
 
         // MARK: Internal
 
+        /// The user's words decide; the model's rewording says what "it" is
+        /// in "and the average?".
+        static func prompt(_ question: String, userMessage: String?) -> String {
+            guard let userMessage, !userMessage.isEmpty, userMessage != question else {
+                return String(question.prefix(500))
+            }
+            return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
+        }
+
         /// `question` as the model fills in `form`.
         static func fill(_ form: TableQueryForm, question: String) async throws -> TableQuery {
             let session = LanguageModelSession(instructions: form.instructions)
             let response = try await session.respond(
-                to: String(question.prefix(500)),
+                to: question,
                 schema: self.schema(columns: form.columns),
                 options: FoundationModels.GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)
             )
@@ -110,7 +131,9 @@
         // MARK: Private
 
         private let store: any ToolResultStore
+        private let userMessage: String?
         private let timeZone: TimeZone
+        private let now: @Sendable () -> Date
 
         private static func schema(columns: [String]) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property

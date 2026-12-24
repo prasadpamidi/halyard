@@ -13,7 +13,7 @@
     /// often it fills in the query form right, and what a whole turn
     /// answers with and without the query tool.
     ///
-    /// Mac only, about 5 minutes: `HALYARD_STRESS_DEVICE_REPORT=<path>
+    /// Mac only, about 16 minutes: `HALYARD_STRESS_DEVICE_REPORT=<path>
     /// bundle exec fastlane harness_stress deterministic:false
     /// suite:QueryResultDeviceTests`.
     @available(iOS 26.0, macOS 26.0, *)
@@ -119,7 +119,11 @@
         private static func turn(_ question: QueryFormEval.Question, withTool: Bool) async -> (String, [String]) {
             var kits = [registerFoundationModelsTool(HistoryTool())]
             if withTool {
-                kits.append(registerFoundationModelsTool(FoundationModelsQueryResultTool(timeZone: QueryFormEval.timeZone)))
+                kits.append(registerFoundationModelsTool(FoundationModelsQueryResultTool(
+                    userMessage: question.text,
+                    timeZone: QueryFormEval.timeZone,
+                    now: { QueryFormEval.now }
+                )))
             }
             let provider = FoundationModelsProvider(typedTools: kits.map(\.factory))
             let agent = Agent(config: AgentConfig(

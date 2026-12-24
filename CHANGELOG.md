@@ -9,7 +9,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Added
 
-- Exact numbers from tool results made of rows. `ResultTables` reads a result into tables, `TableQuery` works out one value over them, and `QueryResultTool` (`query_result`) lets a model ask for it by picking a column and an operation. With the tool registered, a result too large to show is described (its columns, their ranges and the newest rows) instead of cut to its start, and every result with rows of numbers offers the tool. **Hosts have to register it**; without it nothing changes. On Apple's model, register `FoundationModelsQueryResultTool` instead, which takes the question and has the model choose from the result's own columns in a second, short session.
+- Exact numbers from tool results made of rows. `ResultTables` reads a result into tables, `TableQuery` works out one value over them, and `QueryResultTool` (`query_result`) lets a model ask for it by picking a column and an operation. With the tool registered, a result too large to show is described (its columns, their ranges and the newest rows) instead of cut to its start, and every result with rows of numbers offers the tool. **Hosts have to register it**; without it nothing changes. On Apple's model, register `FoundationModelsQueryResultTool` instead, which takes the question and has the model choose from the result's own columns in a second, short session; give it the user's message, which the chat's model tends to reword wrongly.
 - `QueryFormEval`: labelled questions over made-up results, to score a model that fills in the form.
 
 ### Changed
