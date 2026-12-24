@@ -239,7 +239,7 @@
 
         @Generable
         public struct Input: Codable, Sendable {
-            @Guide(description: "The saved result's id from the result's footer, such as result-1a2b3c.")
+            @Guide(description: "The id the result says it is saved as.")
             public var id: String
             @Guide(description: "Character to start reading from, as the footer gives it.")
             public var offset: Int?

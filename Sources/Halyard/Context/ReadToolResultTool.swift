@@ -82,7 +82,7 @@ public struct ReadToolResultTool: Tool {
     public static var inputSchema: JSONSchema {
         .object(
             properties: [
-                "id": .string(description: "The saved result's id, such as result-1a2b3c."),
+                "id": .string(description: "The id the result says it is saved as."),
                 "offset": .integer(description: "Character to start reading from."),
                 "find": .string(description: "Return only lines containing this text (case-insensitive)."),
             ],

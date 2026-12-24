@@ -54,6 +54,30 @@ struct QueryResultToolTests {
         #expect(await policy.bound(result, toolName: "t", readerAvailable: true, queryAvailable: true) == result)
     }
 
+    /// Both came from Apple's model, over results that showed no id.
+    @Test(arguments: ["r1", "result-1a2b3c"])
+    func aMadeUpIdDoesNotAskForTheDataAgain(_ id: String) async throws {
+        let tool = QueryResultTool(store: InMemoryToolResultStore())
+        let answer = try await tool.call(.init(id: id, column: "ml", operation: "total"), context: ToolContext()).answer
+        #expect(answer.contains("Nothing is saved as \"\(id)\"") && answer.contains("without fetching it again"))
+        await #expect(throws: ToolResultReadError.self, "It was saved once") {
+            try await tool.call(.init(id: "result-1a2b3c4d", column: "ml", operation: "total"), context: ToolContext())
+        }
+    }
+
+    @Test
+    func theNewestResultIsFoundUnlessItIsOld() async {
+        let store = InMemoryToolResultStore()
+        let start = Date()
+        #expect(await store.newestId(savedSince: start) == nil)
+        await store.save("a", id: "first")
+        await store.save("b", id: "second")
+        #expect(await store.newestId(savedSince: start) == "second")
+        await store.save("a", id: "first")
+        #expect(await store.newestId(savedSince: start) == "first")
+        #expect(await store.newestId(savedSince: Date().addingTimeInterval(60)) == nil)
+    }
+
     @Test
     func withoutTheToolNothingChanges() async {
         let policy = ToolResultPolicy(maxTokens: 500, store: InMemoryToolResultStore())
@@ -87,7 +111,7 @@ struct QueryResultToolTests {
     func aResultThatIsGoneSaysSo() async {
         await #expect(throws: ToolResultReadError.self) {
             try await QueryResultTool(store: InMemoryToolResultStore()).call(
-                .init(id: "result-1", column: "a", operation: "total"), context: ToolContext()
+                .init(id: "result-1a2b3c4d", column: "a", operation: "total"), context: ToolContext()
             )
         }
     }
@@ -117,5 +141,18 @@ struct QueryResultToolTests {
     func theToolIsOfferedWithToolsThatReturnData() async throws {
         #expect(try await Self.names(offeredFor: "how much water did I drink") == ["get_hydration", "query_result"])
         #expect(try await Self.names(offeredFor: "tell me a joke").isEmpty)
+    }
+
+    /// Apple's model wrote 13 of an id's 16 characters, three times over.
+    @Test
+    func aMiscopiedIdFindsItsResult() async {
+        let store = InMemoryToolResultStore()
+        let id = ToolResultDigest.reference(for: "one")
+        #expect(id.count == "result-".count + 8)
+        await store.save("one", id: id)
+        await store.save("two", id: ToolResultDigest.reference(for: "two"))
+        #expect(await store.text(id: String(id.dropLast())) == "one")
+        #expect(await store.text(id: String(id.dropLast(4))) == nil)
+        #expect(await store.text(id: "result-1") == nil)
     }
 }

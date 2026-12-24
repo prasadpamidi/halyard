@@ -47,13 +47,14 @@
             self.userMessage = userMessage
             self.timeZone = timeZone
             self.now = now
+            self.madeAt = Date()
         }
 
         // MARK: Public
 
         @Generable
         public struct Input: Codable, Sendable {
-            @Guide(description: "The saved result's id, such as result-1a2b3c.")
+            @Guide(description: "The id the result says it is saved as.")
             public var id: String
             @Guide(description: "The user's question, with what to measure and any day, period or number in it.")
             public var question: String
@@ -67,7 +68,7 @@
         public static var inputSchema: JSONSchema {
             .object(
                 properties: [
-                    "id": .string(description: "The saved result's id, such as result-1a2b3c."),
+                    "id": .string(description: "The id the result says it is saved as."),
                     "question": .string(
                         description: "The user's question, with what to measure and any day, period or number in it."
                     ),
@@ -77,23 +78,51 @@
         }
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
-            let result = try await QueryResultTool.tables(of: input.id, in: self.store)
+            // Without the user's message the tool may outlive the turn, and
+            // the chat no longer hold the earlier answer.
+            let isOneTurn = self.userMessage?.isEmpty == false
+            var id = input.id
+            // "latest" is what the chart tool takes; the data fetched this
+            // turn is what the model means by any id it makes up.
+            if isOneTurn, await self.store.text(id: id) == nil,
+               let newest = await self.store.newestId(savedSince: self.madeAt) {
+                id = newest
+            }
+            let result: ResultTables
+            do {
+                result = try await QueryResultTool.tables(of: id, in: self.store)
+            } catch let error as ToolResultReadError {
+                guard let answer = QueryResultTool.nothingSaved(as: input.id) else {
+                    throw error
+                }
+                return answer
+            }
             guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
-                throw TableQueryError.noTables(input.id)
+                throw TableQueryError.noTables(id)
             }
             let key = [
-                input.id, input.question.lowercased(), self.userMessage ?? "",
+                id, input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
             if let answer = await self.given.answer(to: key) {
-                return Output(answer: "Asked before, with the same answer. Reply to the user with it now: " + answer)
+                return Output(
+                    answer: isOneTurn
+                        ? Self.alreadyGiven
+                        : "Asked before, with the same answer. Reply to the user with it now: " + answer
+                )
             }
             let answer = try await self.answer(input.question, form: form)
-            await self.given.keep(answer, for: key)
-            return Output(answer: answer)
+            let new = await self.given.keep(answer, for: key, id: id)
+            return Output(answer: isOneTurn ? new ?? Self.alreadyGiven : answer)
         }
 
         // MARK: Internal
+
+        /// Instead of figures the turn already has. Asked for a week, the
+        /// model called for its total, average, highest and lowest one by
+        /// one, got all four each time, and filled its window.
+        static let alreadyGiven = "The answer above already has these figures. Answer this question with them now, "
+            + "without asking for them again."
 
         /// The user's words decide; the model's rewording says what "it" is
         /// in "and the average?".
@@ -214,6 +243,7 @@
         // MARK: Private
 
         private let store: any ToolResultStore
+        private let madeAt: Date
         private let userMessage: String?
         private let timeZone: TimeZone
         private let now: @Sendable () -> Date
@@ -268,23 +298,45 @@
 
     /// What the tool has answered, because the model asked the same
     /// question seven times in one turn, a session each.
-    private actor GivenAnswers {
+    actor GivenAnswers {
         // MARK: Internal
 
         func answer(to key: String) -> String? {
             self.answers[key]
         }
 
-        func keep(_ answer: String, for key: String) {
+        /// `answer` without the lines an earlier one about the result `id`
+        /// had, or `nil` when it had them all. What a line covers ("Over
+        /// 2026-12-14 to 2026-12-20, 7 rows.") stays. The best column comes
+        /// first, so when its figures were given, those of the others don't
+        /// stand in for them: "average daily water" got the average number
+        /// of drinks.
+        func keep(_ answer: String, for key: String, id: String) -> String? {
             // Enough for one turn, whatever the host's tool lives for.
             if self.answers.count >= 20 {
                 self.answers.removeAll()
+                self.lines.removeAll()
             }
             self.answers[key] = answer
+            let earlier = self.lines[id, default: []]
+            let all = answer.split(separator: "\n").map(String.init)
+            self.lines[id, default: []].formUnion(all)
+            func isHeading(_ line: String) -> Bool {
+                line.contains("Over ") || line.hasSuffix(":")
+            }
+            let hadTheBest = all.first { !isHeading($0) }.map(earlier.contains) ?? false
+            let new = all.filter { line in
+                !earlier.contains(line) && !(hadTheBest && (line.hasPrefix("Total ") || line.hasPrefix("Each ")))
+            }
+            guard new.contains(where: { !isHeading($0) }) else {
+                return nil
+            }
+            return all.filter { new.contains($0) || isHeading($0) }.joined(separator: "\n")
         }
 
         // MARK: Private
 
         private var answers: [String: String] = [:]
+        private var lines: [String: Set<String>] = [:]
     }
 #endif

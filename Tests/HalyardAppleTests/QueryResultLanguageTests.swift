@@ -42,6 +42,42 @@
             XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
+        /// The model asked for a week's total, then its average, highest and
+        /// lowest, and got all of them each time.
+        func testFiguresTheTurnHasAreNotGivenTwice() async {
+            let given = GivenAnswers()
+            let week = "Over the week.\nTotal ml: 5.\nEach ml: 1; 2."
+            let first = await given.keep(week, for: "total", id: "a")
+            XCTAssertEqual(first, week)
+            let fewer = await given.keep("Over the week.\nTotal ml: 5.", for: "average", id: "a")
+            XCTAssertNil(fewer)
+            let besides = await given.keep("Over the week.\nTotal ml: 5.\nTotal cups: 2.", for: "daily", id: "a")
+            XCTAssertNil(besides, "The best column's figures were given, so cups would pass for them")
+            let goal = await given.keep("Over the week.\nTotal ml: 5.\nml was below goal.", for: "goal", id: "a")
+            XCTAssertEqual(goal, "Over the week.\nml was below goal.")
+            let litres = await given.keep("Over the week.\nTotal litres: 1.\nTotal ml: 5.", for: "litres", id: "a")
+            XCTAssertEqual(litres, "Over the week.\nTotal litres: 1.")
+            let elsewhere = await given.keep(week, for: "total", id: "b")
+            XCTAssertEqual(elsewhere, week)
+        }
+
+        /// Runs no model: one result is too short to have been saved, the
+        /// other has no numbers to pick from.
+        func testAMadeUpIdMeansTheDataOfThisTurn() async throws {
+            let store = InMemoryToolResultStore()
+            await store.save("Sunny all week.", id: "result-0a0a0a0a")
+            let tool = FoundationModelsQueryResultTool(store: store, userMessage: "How much water?")
+            let nothing = try await tool.call(.init(id: "latest", question: "total water"), context: ToolContext())
+            XCTAssertTrue(nothing.answer.hasPrefix("Nothing is saved as \"latest\""), nothing.answer)
+            await store.save("Rain all week.", id: "result-0b0b0b0b")
+            do {
+                _ = try await tool.call(.init(id: "latest", question: "total water"), context: ToolContext())
+                XCTFail("Expected noTables")
+            } catch {
+                XCTAssertEqual(error as? TableQueryError, .noTables("result-0b0b0b0b"))
+            }
+        }
+
         // MARK: Private
 
         private func tool(_ userMessage: String? = nil) -> FoundationModelsQueryResultTool {

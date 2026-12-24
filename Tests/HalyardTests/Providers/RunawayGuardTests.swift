@@ -1,4 +1,4 @@
-import Halyard
+@testable import Halyard
 import HalyardTesting
 import Foundation
 import Testing
@@ -289,6 +289,31 @@ struct RunawayGuardTests {
         #expect(note.contains("(cut)"))
     }
 
+    @Test("a long result gets the room that short ones leave")
+    func sharesByNeed() {
+        #expect(RunawayGuard.share(of: 2400, among: [100, 900, 120, 120]) == 2060)
+        #expect(RunawayGuard.share(of: 2400, among: [5000, 100, 5000]) == 1150)
+        #expect(RunawayGuard.share(of: 2400, among: Array(repeating: 5000, count: 20)) == 200)
+    }
+
+    @Test("a tool that reads is out of calls at its second repeat", arguments: [
+        (true, 80, true), (false, 80, false), (true, 6, false),
+    ])
+    func repeatedReads(isRead: Bool, length: Int, stops: Bool) {
+        let progress = RunawayGuard.Progress()
+        let first = ToolExecutionResult(output: .string(String(repeating: "a", count: length)))
+        let other = ToolExecutionResult(output: .string(String(repeating: "b", count: length)))
+        for result in [first, other, first] {
+            #expect(progress.mark())
+            progress.noteResult(Self.call, result: result, isRead: isRead)
+            progress.markFinished()
+        }
+        #expect(!progress.isExhausted, "One repeat may be a slip")
+        progress.noteResult(Self.call, result: other, isRead: isRead)
+        #expect(progress.isExhausted == stops)
+        #expect(progress.mark() == !stops)
+    }
+
     @Test("after an overflow at once, the resends leave out earlier turns' tool results")
     func compactsAfterImmediateOverflow() async throws {
         let provider = MockLLMProvider(scenes: [MockLLMProvider.Scene(.textDelta("fits now"), .messageStop(.endTurn))])
@@ -319,6 +344,12 @@ struct RunawayGuardTests {
         ))
         #expect(RunawayGuard.isContextOverflow(unknown))
         #expect(RunawayGuard.isContextOverflow(Self.overflowError))
+        let asset = AgentError.providerRejected(ProviderFailure(
+            kind: .unknown,
+            message: "Resource (Local Model Asset) unavailable error.::InferenceError::inferenceFailed::Retained "
+                + "context (4635 tokens) leaves no room to generate within the model's 4096-token context window"
+        ))
+        #expect(RunawayGuard.isContextOverflow(asset))
         #expect(!RunawayGuard.isContextOverflow(AgentError.providerFailed("offline")))
     }
 

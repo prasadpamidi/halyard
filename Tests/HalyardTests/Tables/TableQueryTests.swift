@@ -69,6 +69,16 @@ struct TableQueryTests {
     }
 
     @Test
+    func aPeriodTheDataOnlyPartlyCoversSaysSo() throws {
+        let tables = try #require(ResultTables(text: """
+        {"entries":[{"date":"2026-12-23","mood":3},{"date":"2026-12-23","mood":5}]}
+        """)).tables
+        let answer = try TableQuery(column: "mood", operation: .average, period: .init(count: 1, unit: .months))
+            .answer(from: tables)
+        #expect(answer.text.hasSuffix("Over 2026-11-24 to 2026-12-23, 2 rows, all from 2026-12-23."))
+    }
+
+    @Test
     func aThresholdThatIsMetExactlyIsSaid() throws {
         let answer = try TableQuery(column: "total_ml", operation: .countAbove, threshold: 2300)
             .answer(from: Self.tables())
@@ -115,6 +125,35 @@ struct TableQueryFormTests {
         #expect(answer.contains("Lowest hydration.total_ml: 1200 (on "))
         #expect(answer.contains("of 7 rows have hydration.total_ml above 2100"))
         #expect(answer.contains("of 7 rows have hydration.total_ml below 2100"))
+    }
+
+    @Test
+    func aShortTimeListsEachDay() throws {
+        let form = try Self.form()
+        let recent = try form.answer(
+            columns: ["hydration.total_ml"], details: .init(times: [.newest(.init(count: 2, unit: .days))])
+        )
+        let list = try #require(recent.components(separatedBy: "Each hydration.total_ml: ").last)
+        #expect(list.contains("2026-12-19: ") && list.contains("2026-12-20: ") && !list.contains("2026-12-18"))
+        // The first column alone, and 14 rows in all.
+        let many = try form.answer(
+            columns: ["hydration.total_ml", "hydration.goal_ml"], details: .init(times: [
+                .newest(.init(count: 1, unit: .weeks)), .newest(.init(count: 1, unit: .weeks)),
+                .newest(.init(count: 1, unit: .weeks)),
+            ])
+        )
+        #expect(many.components(separatedBy: "Each hydration.total_ml").count - 1 == 2)
+        #expect(!many.contains("Each hydration.goal_ml"))
+        #expect(try !form.answer(columns: [], details: .init()).contains("Each "), "It didn't choose")
+    }
+
+    @Test
+    func aLongTimeListsNoDays() throws {
+        let rows = (1 ... 15).map { #"{"date":"2026-12-\#(String(format: "%02d", $0))","ml":\#($0)}"# }
+        let form = try #require(ResultTables(text: "[\(rows.joined(separator: ","))]").flatMap { TableQueryForm($0) })
+        #expect(try !form.answer(columns: ["ml"], details: .init()).contains("Each ml"))
+        #expect(try form.answer(columns: ["ml"], details: .init(times: [.newest(.init(count: 2, unit: .weeks))]))
+            .contains("Each ml: 2026-12-02: 2; "))
     }
 
     @Test

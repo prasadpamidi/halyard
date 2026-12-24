@@ -224,7 +224,7 @@ public struct RunawayGuard: Sendable {
             defer { self.lock.unlock() }
             self.calls += 1
             self.lastMark = ContinuousClock.now
-            guard self.calls <= self.maxToolCalls else {
+            guard self.calls <= self.maxToolCalls, self.repeats < Self.mostRepeats else {
                 return false
             }
             self.inFlight += 1
@@ -248,13 +248,26 @@ public struct RunawayGuard: Sendable {
         /// out. Calls refused before they ran (missing arguments, a
         /// denial) are not noted: what the model reads then asks it to
         /// do something else.
-        public func noteResult(_ call: ToolCall, result: ToolExecutionResult) {
+        ///
+        /// - Parameter isRead: Whether the tool only reads. One that keeps
+        ///   returning what it returned before adds nothing, and the
+        ///   attempt is out of calls at the second repeat: Apple's model
+        ///   fetched one week eight times, and asked for figures it had
+        ///   until its reply no longer fit the window. A short output
+        ///   doesn't count: a host may call a tool that changes something
+        ///   a read, once the user always allows it, and "Added." three
+        ///   times is three things added.
+        public func noteResult(_ call: ToolCall, result: ToolExecutionResult, isRead: Bool = false) {
             self.lock.lock()
             defer { self.lock.unlock() }
             if result.isError {
                 self.failedCalls.append(ExecutedCall(call: call, result: result))
             } else {
                 self.succeeded = true
+                let text = isRead ? RunawayGuard.text(of: result.output) : ""
+                if text.count >= Self.shortestRepeat, !self.read[call.name, default: []].insert(text).inserted {
+                    self.repeats += 1
+                }
             }
         }
 
@@ -290,7 +303,7 @@ public struct RunawayGuard: Sendable {
         var isExhausted: Bool {
             self.lock.lock()
             defer { self.lock.unlock() }
-            return self.calls > self.maxToolCalls
+            return self.calls > self.maxToolCalls || self.repeats >= Self.mostRepeats
         }
 
         var callCount: Int {
@@ -314,8 +327,13 @@ public struct RunawayGuard: Sendable {
 
         // MARK: Private
 
+        private static let mostRepeats = 2
+        private static let shortestRepeat = 80
+
         private let lock = NSLock()
         private let maxToolCalls: Int
+        private var read: [String: Set<String>] = [:]
+        private var repeats = 0
         private var calls = 0
         private var inFlight = 0
         private var lastMark: ContinuousClock.Instant?
@@ -388,7 +406,8 @@ public struct RunawayGuard: Sendable {
     /// fit `maxCharacters` together: a looping turn can gather eight
     /// pages of a large result, and handed back whole they overflowed
     /// the window again (25,397 tokens on the Mac). A call repeated with
-    /// the same arguments is listed once, with its latest result.
+    /// the same arguments is listed once, with its latest result. What a
+    /// short result leaves over goes to the longer ones.
     public static func answerMessages(
         _ messages: [Message],
         from calls: [ExecutedCall],
@@ -402,7 +421,7 @@ public struct RunawayGuard: Sendable {
                 distinct.insert(executed, at: 0)
             }
         }
-        let share = max(200, maxCharacters / max(1, distinct.count))
+        let share = Self.share(of: maxCharacters, among: distinct.map { Self.text(of: $0.result.output).count })
         let results = distinct.isEmpty
             ? "None of them returned a result."
             : distinct.map { executed in
@@ -420,10 +439,7 @@ public struct RunawayGuard: Sendable {
     }
 
     /// Whether `error` is the window filling up, by kind or, when a
-    /// provider could not classify it, by its message. FoundationModels
-    /// words it two ways ("Content contains 4,098 tokens, which exceeds
-    /// the maximum allowed context size", "Provided 4,411 tokens, but
-    /// the maximum allowed is 4,096").
+    /// provider could not classify it, by its message (`saysWindowIsFull`).
     public static func isContextOverflow(_ error: any Error) -> Bool {
         guard case let .providerRejected(failure) = error as? AgentError else {
             return false
@@ -431,11 +447,38 @@ public struct RunawayGuard: Sendable {
         if failure.kind == .contextWindowExceeded {
             return true
         }
-        let message = failure.message.lowercased()
-        return message.contains("tokens") && message.contains("maximum allowed")
+        return self.saysWindowIsFull(failure.message)
+    }
+
+    /// Whether a provider's message means the window filled up.
+    /// FoundationModels words it three ways: "Content contains 4,098
+    /// tokens, which exceeds the maximum allowed context size", "Provided
+    /// 4,411 tokens, but the maximum allowed is 4,096", and, behind
+    /// "Resource (Local Model Asset) unavailable", "Retained context (4635
+    /// tokens) leaves no room to generate within the model's 4096-token
+    /// context window".
+    public static func saysWindowIsFull(_ message: String) -> Bool {
+        let message = message.lowercased()
+        return message.contains("tokens")
+            && (message.contains("maximum allowed") || message.contains("leaves no room to generate"))
     }
 
     // MARK: Internal
+
+    /// The most characters one of `lengths` may have for all to fit in
+    /// `total`, and at least 200.
+    static func share(of total: Int, among lengths: [Int]) -> Int {
+        var left = total
+        var share = total
+        for (index, length) in lengths.sorted().enumerated() {
+            share = left / (lengths.count - index)
+            guard length <= share else {
+                break
+            }
+            left -= length
+        }
+        return max(200, share)
+    }
 
     /// The request after every tool call failed: `results` are the
     /// failures as `answerMessages(_:from:)` lists them.

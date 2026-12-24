@@ -9,12 +9,18 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Added
 
-- Exact numbers from tool results made of rows. `ResultTables` reads a result into tables, `TableQuery` works out one value over them, and `QueryResultTool` (`query_result`) lets a model ask for it by picking a column and an operation. With the tool registered, a result too large to show is described (its columns, their ranges and the newest rows) instead of cut to its start, and every result with rows of numbers offers the tool. **Hosts have to register it**; without it nothing changes. On Apple's model, register `FoundationModelsQueryResultTool` instead. It takes the question, and the model only picks the result's column, in a second, short session. `QuestionDetails` reads the days and numbers in an English question in code, and the answer gives every figure over them, because the model misread "two weeks" as two days and chose "highest" for averages and totals. A question about a goal gets the comparison too, and the same question again gets the same answer without a second session. Give it the user's message, which the chat's model tends to reword wrongly.
+- Exact numbers from tool results made of rows. `ResultTables` reads a result into tables, `TableQuery` works out one value over them, and `QueryResultTool` (`query_result`) lets a model ask for it by picking a column and an operation. With the tool registered, a result too large to show is described (its columns, their ranges and the newest rows) instead of cut to its start, and every result with rows of numbers offers the tool. **Hosts have to register it**; without it nothing changes. On Apple's model, register `FoundationModelsQueryResultTool` instead. It takes the question, and the model only picks the result's column, in a second, short session. `QuestionDetails` reads the days and numbers in an English question in code, and the answer gives every figure over them, with the first column's value in each row for up to 14 rows, because the model misread "two weeks" as two days and chose "highest" for averages and totals. A question about a goal gets the comparison too, and the same question again gets the same answer without a second session, and figures the turn already has aren't given twice. An id the model made up, such as "latest", means the newest result saved since the tool was made (`ToolResultStore.newestId(savedSince:)`, which a store of your own can add); without one it gets an answer, not an error, because the model fetched the same data again and again. Give it the user's message, which the chat's model tends to reword wrongly.
 - `QueryFormEval`: labelled questions over made-up results, to score a model that fills in the form.
 
 ### Changed
 
 - `TabularExtraction` reads results with `ResultTables` first, so data nested in each row, keyed by date, in parallel lists or written as text can be charted. Nested values are columns named by their path (`hydration.total_ml`), and envelope names (`data`, `result`, `text`) are left out of `path`.
+- Ids of saved tool results are 8 characters instead of 16, and `InMemoryToolResultStore` finds a result by an id with one or two characters wrong, because Apple's model miscopied them.
+
+### Fixed
+
+- A turn that filled Apple's context window could end in "Local Model Asset unavailable … leaves no room to generate". That wording is now an overflow (`contextWindowExceeded`) like the other two, so the turn is answered from the results it already has.
+- `RunawayGuard` stops a turn whose reading tool returns what it returned before for the second time, and has the model answer from the results. Apple's model fetched the same week eight times, and asked for figures it already had until its reply was cut off. Of those results, long ones now get the room that short ones leave.
 
 ## [0.15.3] - 2026-12-23
 
