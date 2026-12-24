@@ -135,7 +135,7 @@ public struct QueryResultTool: Tool {
         }
         return Output(
             answer: "Nothing is saved as \"\(id)\", but the data you fetched is complete: a result that names no id is "
-                + "shown whole. Answer the user from it now. Don't fetch it or ask for this again."
+                + "shown whole. Answer this question from it now, without fetching it again."
         )
     }
 

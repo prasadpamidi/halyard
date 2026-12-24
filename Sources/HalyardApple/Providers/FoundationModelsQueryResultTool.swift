@@ -121,8 +121,8 @@
         /// Instead of figures the turn already has. Asked for a week, the
         /// model called for its total, average, highest and lowest one by
         /// one, got all four each time, and filled its window.
-        static let alreadyGiven = "The answer above already has these figures. Reply to the user with them now, "
-            + "without calling this again."
+        static let alreadyGiven = "The answer above already has these figures. Answer this question with them now, "
+            + "without asking for them again."
 
         /// The user's words decide; the model's rewording says what "it" is
         /// in "and the average?".
@@ -307,7 +307,10 @@
 
         /// `answer` without the lines an earlier one about the result `id`
         /// had, or `nil` when it had them all. What a line covers ("Over
-        /// 2026-12-14 to 2026-12-20, 7 rows.") stays.
+        /// 2026-12-14 to 2026-12-20, 7 rows.") stays. The best column comes
+        /// first, so when its figures were given, those of the others don't
+        /// stand in for them: "average daily water" got the average number
+        /// of drinks.
         func keep(_ answer: String, for key: String, id: String) -> String? {
             // Enough for one turn, whatever the host's tool lives for.
             if self.answers.count >= 20 {
@@ -318,11 +321,17 @@
             let earlier = self.lines[id, default: []]
             let all = answer.split(separator: "\n").map(String.init)
             self.lines[id, default: []].formUnion(all)
-            guard !earlier.isSuperset(of: all) else {
+            func isHeading(_ line: String) -> Bool {
+                line.contains("Over ") || line.hasSuffix(":")
+            }
+            let hadTheBest = all.first { !isHeading($0) }.map(earlier.contains) ?? false
+            let new = all.filter { line in
+                !earlier.contains(line) && !(hadTheBest && (line.hasPrefix("Total ") || line.hasPrefix("Each ")))
+            }
+            guard new.contains(where: { !isHeading($0) }) else {
                 return nil
             }
-            return all.filter { !earlier.contains($0) || $0.contains("Over ") || $0.hasSuffix(":") }
-                .joined(separator: "\n")
+            return all.filter { new.contains($0) || isHeading($0) }.joined(separator: "\n")
         }
 
         // MARK: Private

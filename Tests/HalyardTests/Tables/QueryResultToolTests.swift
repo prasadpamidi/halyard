@@ -59,7 +59,7 @@ struct QueryResultToolTests {
     func aMadeUpIdDoesNotAskForTheDataAgain(_ id: String) async throws {
         let tool = QueryResultTool(store: InMemoryToolResultStore())
         let answer = try await tool.call(.init(id: id, column: "ml", operation: "total"), context: ToolContext()).answer
-        #expect(answer.contains("Nothing is saved as \"\(id)\"") && answer.contains("Don't fetch it"))
+        #expect(answer.contains("Nothing is saved as \"\(id)\"") && answer.contains("without fetching it again"))
         await #expect(throws: ToolResultReadError.self, "It was saved once") {
             try await tool.call(.init(id: "result-1a2b3c4d", column: "ml", operation: "total"), context: ToolContext())
         }
