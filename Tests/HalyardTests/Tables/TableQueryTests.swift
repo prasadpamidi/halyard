@@ -141,6 +141,9 @@ struct TableQueryFormTests {
         #expect(form.columns(namedIn: "nutrition.fat_g on average") == ["nutrition.fat_g"])
         #expect(form.columns(namedIn: "What's the least fat I ate?") == ["nutrition.fat_g"])
         #expect(form.columns(namedIn: "How much did I drink in total?").isEmpty)
+        #expect(form.columns(namedIn: "What weight am I aiming for?", partly: true) == [
+            "body.goal_weight_kg", "body.weight_kg",
+        ])
     }
 
     @Test

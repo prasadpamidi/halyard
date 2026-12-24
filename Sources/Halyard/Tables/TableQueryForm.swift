@@ -58,13 +58,17 @@ public struct TableQueryForm: Sendable {
             + "months. Leave all three out when the question names no time."
     }
 
-    /// The columns `text` names outright, at most three: by the whole name
+    /// The columns `text` names outright, a few at most: by the whole name
     /// ("nutrition.calories") or by the last part of it ("calories",
     /// "fat" for `fat_g`).
     ///
     /// Add them to the model's pick, which was calories burned for "how
     /// many calories did I have?".
-    public func columns(namedIn text: String) -> [String] {
+    ///
+    /// - Parameter partly: Whether one word of the last part is enough,
+    ///   so that "weight" finds `goal_weight_kg` too. For when the model
+    ///   picked nothing.
+    public func columns(namedIn text: String, partly: Bool = false) -> [String] {
         let lowered = text.lowercased()
         let words = Set(lowered.split { !($0.isLetter || $0.isNumber) }.map(String.init))
         let named = self.columns.filter { column in
@@ -74,9 +78,12 @@ public struct TableQueryForm: Sendable {
             let last = column.lowercased().split(separator: ".").last.map(String.init) ?? ""
             // Two letters are a unit: g, ml, km.
             let parts = last.split { !($0.isLetter || $0.isNumber) }.map(String.init).filter { $0.count > 2 }
+            if partly {
+                return parts.contains { words.contains($0) && !Self.figureNames.contains($0) }
+            }
             return !parts.isEmpty && parts.allSatisfy(words.contains) && !Self.figureNames.isSuperset(of: parts)
         }
-        return Array(named.prefix(3))
+        return Array(named.prefix(partly ? 6 : 3))
     }
 
     /// Every figure of `columns` over the times in `details`: the value

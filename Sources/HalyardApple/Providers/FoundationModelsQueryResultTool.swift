@@ -105,9 +105,22 @@
             return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
         }
 
+        /// Whether `text` is surely not English. The recognizer takes
+        /// "Longest flight in km?" for Indonesian, at 0.39; asked for a
+        /// time then, the model makes one up.
+        static func isForeign(_ text: String) -> Bool {
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(text)
+            guard let best = recognizer.languageHypotheses(withMaximum: 1).first else {
+                return false
+            }
+            return best.key != .english && best.value > 0.7
+        }
+
         /// The model's pick, then the columns the question names outright.
         func columns(picked: [String], question: String, form: TableQueryForm) -> [String] {
-            let named = [self.userMessage, question].compactMap(\.self).flatMap(form.columns(namedIn:))
+            let named = [self.userMessage, question].compactMap(\.self)
+                .flatMap { form.columns(namedIn: $0, partly: picked.isEmpty) }
             return (picked + named).reduce(into: []) { all, column in
                 if !all.contains(column) {
                     all.append(column)
@@ -125,8 +138,7 @@
             // It counts for "and the average?", which names none.
             let numbers = read.first { !$0.numbers.isEmpty }?.numbers ?? []
             guard let named = read.first(where: { $0.times?.isEmpty != true }) else {
-                let language = NLLanguageRecognizer.dominantLanguage(for: texts.first ?? "")
-                let isEnglish = language == nil || language == .english
+                let isEnglish = !Self.isForeign(texts.first ?? "")
                 return QuestionDetails(times: isEnglish ? [] : nil, numbers: numbers)
             }
             return QuestionDetails(times: named.times, numbers: numbers)
