@@ -20,6 +20,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Fixed
 
 - A turn that filled Apple's context window could end in "Local Model Asset unavailable … leaves no room to generate". That wording is now an overflow (`contextWindowExceeded`) like the other two, so the turn is answered from the results it already has.
+- `RunawayGuard` stops a turn whose reading tool returns what it returned before for the second time, and has the model answer from the results. Apple's model fetched the same week eight times, and asked for figures it already had until its reply was cut off. Of those results, long ones now get the room that short ones leave.
 
 ## [0.15.3] - 2026-12-23
 
