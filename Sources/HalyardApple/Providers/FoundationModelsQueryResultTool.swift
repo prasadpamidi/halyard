@@ -82,7 +82,8 @@
                 throw TableQueryError.noTables(input.id)
             }
             let key = [
-                input.id, input.question.lowercased(), self.userMessage ?? "", self.now().formatted(.iso8601.year().month().day()),
+                input.id, input.question.lowercased(), self.userMessage ?? "",
+                self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
             if let answer = await self.given.answer(to: key) {
                 return Output(answer: "Asked before, with the same answer. Reply to the user with it now: " + answer)
@@ -93,6 +94,27 @@
         }
 
         // MARK: Internal
+
+        /// The user's words decide; the model's rewording says what "it" is
+        /// in "and the average?".
+        static func prompt(_ question: String, userMessage: String?) -> String {
+            guard let userMessage, !userMessage.isEmpty, userMessage != question else {
+                return String(question.prefix(500))
+            }
+            return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
+        }
+
+        /// Whether `text` is surely not English. The recognizer takes
+        /// "Longest flight in km?" for Indonesian, at 0.39; asked for a
+        /// time then, the model makes one up.
+        static func isForeign(_ text: String) -> Bool {
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(text)
+            guard let best = recognizer.languageHypotheses(withMaximum: 1).first else {
+                return false
+            }
+            return best.key != .english && best.value > 0.7
+        }
 
         /// Answers `question` from `form`.
         func answer(_ question: String, form: TableQueryForm) async throws -> String {
@@ -114,7 +136,10 @@
                 // period it is really about. Nothing tells the two apart.
                 var limited = details
                 limited.times = added
-                try parts.append("If the user means a shorter time:\n" + form.answer(columns: columns, details: limited))
+                try parts.append("If the user means a shorter time:\n" + form.answer(
+                    columns: columns,
+                    details: limited
+                ))
             }
             return ([namedDays].compactMap(\.self) + [parts.joined(separator: "\n")]).joined(separator: " ")
         }
@@ -126,27 +151,6 @@
                 return nil
             }
             return self.read(question).times.flatMap { $0.isEmpty ? nil : $0 }
-        }
-
-        /// The user's words decide; the model's rewording says what "it" is
-        /// in "and the average?".
-        static func prompt(_ question: String, userMessage: String?) -> String {
-            guard let userMessage, !userMessage.isEmpty, userMessage != question else {
-                return String(question.prefix(500))
-            }
-            return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
-        }
-
-        /// Whether `text` is surely not English. The recognizer takes
-        /// "Longest flight in km?" for Indonesian, at 0.39; asked for a
-        /// time then, the model makes one up.
-        static func isForeign(_ text: String) -> Bool {
-            let recognizer = NLLanguageRecognizer()
-            recognizer.processString(text)
-            guard let best = recognizer.languageHypotheses(withMaximum: 1).first else {
-                return false
-            }
-            return best.key != .english && best.value > 0.7
         }
 
         /// The model's pick, then the columns the question names outright.
@@ -215,10 +219,6 @@
         private let now: @Sendable () -> Date
         private let given = GivenAnswers()
 
-        private func read(_ text: String) -> QuestionDetails {
-            QuestionDetails(reading: text, now: self.now(), timeZone: self.timeZone)
-        }
-
         private static func schema(columns: [String], asksForTime: Bool) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property
             var properties = [
@@ -257,6 +257,10 @@
                 root: DynamicGenerationSchema(name: "Query", properties: properties),
                 dependencies: []
             )
+        }
+
+        private func read(_ text: String) -> QuestionDetails {
+            QuestionDetails(reading: text, now: self.now(), timeZone: self.timeZone)
         }
     }
 

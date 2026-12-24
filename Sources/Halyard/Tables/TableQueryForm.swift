@@ -114,6 +114,53 @@ public struct TableQueryForm: Sendable {
     private let tables: [ResultTable]
     private let timeZone: TimeZone
 
+    private static func query(
+        _ column: String,
+        _ operation: TableQuery.Operation,
+        over time: QuestionTime?,
+        threshold: Double? = nil
+    ) -> TableQuery {
+        var date: String?
+        var period: TableQuery.Period?
+        var span: TableQuery.Span?
+        switch time {
+        case let .day(day): date = day
+        case let .newest(newest): period = newest
+        case let .span(first, last): span = .init(first: first, last: last)
+        case nil: break
+        }
+        return TableQuery(
+            column: column, operation: operation, date: date, period: period, span: span, threshold: threshold
+        )
+    }
+
+    /// `column` with its goal, whichever of the two it is: `goal_steps`
+    /// and `steps`, `goal_ml` and `total_ml`.
+    private static func goalPair(
+        of column: ResultTable.Column,
+        in table: ResultTable
+    ) -> (goal: ResultTable.Column, value: ResultTable.Column)? {
+        func parts(_ column: ResultTable.Column) -> (group: String, isGoal: Bool, measure: Set<String>) {
+            let path = column.name.lowercased().split(separator: ".").map(String.init)
+            let words = Set((path.last ?? "").split { !($0.isLetter || $0.isNumber) }.map(String.init))
+            let goals: Set = ["goal", "target"]
+            return (
+                path.dropLast().joined(separator: "."),
+                !words.isDisjoint(with: goals),
+                words.subtracting(goals).subtracting(self.figureNames)
+            )
+        }
+        let mine = parts(column)
+        let others = table.numberColumns.filter { other in
+            let theirs = parts(other)
+            return theirs.group == mine.group && theirs.isGoal != mine.isGoal && theirs.measure == mine.measure
+        }
+        guard others.count == 1, let other = others.first else {
+            return nil
+        }
+        return mine.isGoal ? (column, other) : (other, column)
+    }
+
     private func figures(of columns: [String], over time: QuestionTime?, numbers: [Double]) throws -> String {
         var lines: [String] = []
         var scope: String?
@@ -157,26 +204,6 @@ public struct TableQueryForm: Sendable {
         return (([first.statement] + others + counts).joined(separator: " "), first.scope)
     }
 
-    private static func query(
-        _ column: String,
-        _ operation: TableQuery.Operation,
-        over time: QuestionTime?,
-        threshold: Double? = nil
-    ) -> TableQuery {
-        var date: String?
-        var period: TableQuery.Period?
-        var span: TableQuery.Span?
-        switch time {
-        case let .day(day): date = day
-        case let .newest(newest): period = newest
-        case let .span(first, last): span = .init(first: first, last: last)
-        case nil: break
-        }
-        return TableQuery(
-            column: column, operation: operation, date: date, period: period, span: span, threshold: threshold
-        )
-    }
-
     /// How each column did against the goal that lies beside it, one
     /// sentence each.
     private func goals(of columns: [String], over time: QuestionTime?) -> [String] {
@@ -201,7 +228,8 @@ public struct TableQueryForm: Sendable {
             guard pairs.count > 1 else {
                 return pairs.first.map { reached, aim in
                     let gap = reached == aim
-                        ? "exactly" : "\(goal.shown(abs(reached - aim))) \(reached < aim ? "below" : "above")"
+                        ? "exactly"
+                        : "\(goal.shown(abs(reached - aim))) \(reached < aim ? "below" : "above")"
                     return "\(value.name), \(value.shown(reached)), is \(gap) \(goal.name), \(goal.shown(aim))."
                 }
             }
@@ -213,32 +241,5 @@ public struct TableQueryForm: Sendable {
                 all.append(line)
             }
         }
-    }
-
-    /// `column` with its goal, whichever of the two it is: `goal_steps`
-    /// and `steps`, `goal_ml` and `total_ml`.
-    private static func goalPair(
-        of column: ResultTable.Column,
-        in table: ResultTable
-    ) -> (goal: ResultTable.Column, value: ResultTable.Column)? {
-        func parts(_ column: ResultTable.Column) -> (group: String, isGoal: Bool, measure: Set<String>) {
-            let path = column.name.lowercased().split(separator: ".").map(String.init)
-            let words = Set((path.last ?? "").split { !($0.isLetter || $0.isNumber) }.map(String.init))
-            let goals: Set<String> = ["goal", "target"]
-            return (
-                path.dropLast().joined(separator: "."),
-                !words.isDisjoint(with: goals),
-                words.subtracting(goals).subtracting(self.figureNames)
-            )
-        }
-        let mine = parts(column)
-        let others = table.numberColumns.filter { other in
-            let theirs = parts(other)
-            return theirs.group == mine.group && theirs.isGoal != mine.isGoal && theirs.measure == mine.measure
-        }
-        guard others.count == 1, let other = others.first else {
-            return nil
-        }
-        return mine.isGoal ? (column, other) : (other, column)
     }
 }
