@@ -147,6 +147,22 @@ struct TableQueryFormTests {
     }
 
     @Test
+    func aGoalIsComparedInCode() throws {
+        let health = try #require(QueryFormEval.results["health"].flatMap { ResultTables(text: $0) })
+        let form = try #require(TableQueryForm(health))
+        let yesterday = QuestionDetails(times: [.day("2026-12-19")], mentionsGoal: true)
+        let expected = "hydration.total_ml, 1600, is 1200 below hydration.goal_ml, 2800."
+        #expect(try form.answer(columns: ["hydration.total_ml"], details: yesterday).hasSuffix(expected))
+        #expect(try form.answer(columns: ["hydration.goal_ml"], details: yesterday).hasSuffix(expected))
+        let steps = try form.answer(columns: ["activity.steps"], details: .init(mentionsGoal: true))
+        #expect(steps.contains("activity.steps was at or above activity.goal_steps in "))
+        #expect(QuestionDetails(reading: "Did I hit my water goal?").mentionsGoal)
+        #expect(!QuestionDetails(reading: "How much did I drink?").mentionsGoal)
+        // Two readiness figures and no goal beside them.
+        #expect(try !form.answer(columns: ["readiness.score"], details: yesterday).contains("below"))
+    }
+
+    @Test
     func aTimeIsNotDroppedSilentlyWhenTheDataHasNoDates() throws {
         let shops = try #require(ResultTables(text: #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#))
         let answer = try #require(TableQueryForm(shops)).answer(

@@ -21,6 +21,8 @@ struct QueryFormEvalTests {
     func anAnswerIsReadPastItsPunctuation() {
         #expect(QueryFormEval.gives(2100, in: "You drank 2,100 ml."))
         #expect(QueryFormEval.gives(2133.33, in: "About 2133 ml a day."))
+        #expect(!QueryFormEval.gives(8, in: "There were 2 drinks on Dec 8, none on 2026-12-08 or December 8th, 2026."))
+        #expect(QueryFormEval.gives(8, in: "There were 8 drinks on the 8th of December."))
         #expect(!QueryFormEval.gives(2100, in: "You drank 21 glasses, or 1,200 ml."))
     }
 }

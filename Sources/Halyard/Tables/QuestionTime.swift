@@ -7,9 +7,10 @@ import Foundation
 public struct QuestionDetails: Sendable, Equatable {
     // MARK: Lifecycle
 
-    public init(times: [QuestionTime]? = [], numbers: [Double] = []) {
+    public init(times: [QuestionTime]? = [], numbers: [Double] = [], mentionsGoal: Bool = false) {
         self.times = times
         self.numbers = numbers
+        self.mentionsGoal = mentionsGoal
     }
 
     public init(reading text: String, now: Date = Date(), timeZone: TimeZone = .current) {
@@ -23,6 +24,7 @@ public struct QuestionDetails: Sendable, Equatable {
         let times = reader.read()
         self.times = reader.leftOver.contains(where: QuestionTime.isTimeWord) ? nil : times
         self.numbers = reader.leftOver.compactMap(Self.number)
+        self.mentionsGoal = !Set(words).isDisjoint(with: ["goal", "goals", "target", "targets", "enough"])
     }
 
     // MARK: Public
@@ -32,6 +34,9 @@ public struct QuestionDetails: Sendable, Equatable {
     public var times: [QuestionTime]?
     /// The numbers that belong to no time: 2500 in "over 2,500 ml".
     public var numbers: [Double]
+    /// Whether it asks about a goal: a model given 1,600 ml and a goal of
+    /// 2,800 said the goal was hit.
+    public var mentionsGoal: Bool
 
     /// "The question is about Friday 2026-12-18.", to put before an
     /// answer: a model that worked "Friday" out as another day didn't

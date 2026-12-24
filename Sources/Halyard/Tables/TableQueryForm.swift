@@ -97,7 +97,9 @@ public struct TableQueryForm: Sendable {
         let columns = columns.isEmpty ? Array(self.columns.prefix(20)) : columns
         let times: [QuestionTime?] = details.times.flatMap { $0.isEmpty ? nil : Array($0.prefix(4)) } ?? [nil]
         return try times.map { time in
-            try self.figures(of: columns, over: time, numbers: details.numbers)
+            let figures = try self.figures(of: columns, over: time, numbers: details.numbers)
+            let goals = details.mentionsGoal ? self.goals(of: columns, over: time) : []
+            return ([figures] + goals).joined(separator: "\n")
         }.joined(separator: "\n")
     }
 
@@ -138,19 +140,8 @@ public struct TableQueryForm: Sendable {
         numbers: [Double]
     ) throws -> (line: String, scope: String?) {
         func workOut(_ operation: TableQuery.Operation, threshold: Double? = nil) throws -> TableQuery.WorkedOut {
-            var date: String?
-            var period: TableQuery.Period?
-            var span: TableQuery.Span?
-            switch time {
-            case let .day(day): date = day
-            case let .newest(newest): period = newest
-            case let .span(first, last): span = .init(first: first, last: last)
-            case nil: break
-            }
-            let query = TableQuery(
-                column: column, operation: operation, date: date, period: period, span: span, threshold: threshold
-            )
-            return try query.workOut(from: self.tables, timeZone: self.timeZone)
+            try Self.query(column, operation, over: time, threshold: threshold)
+                .workOut(from: self.tables, timeZone: self.timeZone)
         }
         if case .day = time {
             return try (workOut(.valueOnDate).statement, nil)
@@ -164,5 +155,90 @@ public struct TableQueryForm: Sendable {
             try [TableQuery.Operation.countAbove, .countBelow].map { try workOut($0, threshold: number).statement }
         }
         return (([first.statement] + others + counts).joined(separator: " "), first.scope)
+    }
+
+    private static func query(
+        _ column: String,
+        _ operation: TableQuery.Operation,
+        over time: QuestionTime?,
+        threshold: Double? = nil
+    ) -> TableQuery {
+        var date: String?
+        var period: TableQuery.Period?
+        var span: TableQuery.Span?
+        switch time {
+        case let .day(day): date = day
+        case let .newest(newest): period = newest
+        case let .span(first, last): span = .init(first: first, last: last)
+        case nil: break
+        }
+        return TableQuery(
+            column: column, operation: operation, date: date, period: period, span: span, threshold: threshold
+        )
+    }
+
+    /// How each column did against the goal that lies beside it, one
+    /// sentence each.
+    private func goals(of columns: [String], over time: QuestionTime?) -> [String] {
+        columns.compactMap { column -> String? in
+            guard let (table, picked) = try? Self.query(column, .total, over: time).resolve(in: self.tables),
+                  let (goal, value) = Self.goalPair(of: picked, in: table) else {
+                return nil
+            }
+            var rows = table.rows
+            if case let .day(day) = time {
+                rows = rows.filter { table.day(of: $0, timeZone: self.timeZone) == day }
+            } else if let limited = try? Self.query(column, .total, over: time)
+                .rowsInScope(of: table, timeZone: self.timeZone) {
+                rows = limited.0
+            }
+            let pairs = rows.compactMap { row -> (Double, Double)? in
+                guard let value = row[value.name]?.numberValue, let goal = row[goal.name]?.numberValue else {
+                    return nil
+                }
+                return (value, goal)
+            }
+            guard pairs.count > 1 else {
+                return pairs.first.map { reached, aim in
+                    let gap = reached == aim
+                        ? "exactly" : "\(goal.shown(abs(reached - aim))) \(reached < aim ? "below" : "above")"
+                    return "\(value.name), \(value.shown(reached)), is \(gap) \(goal.name), \(goal.shown(aim))."
+                }
+            }
+            let reached = pairs.filter { $0.0 >= $0.1 }.count
+            return "\(value.name) was at or above \(goal.name) in \(reached) of \(pairs.count) rows, "
+                + "and below it in \(pairs.count - reached)."
+        }.reduce(into: []) { all, line in
+            if !all.contains(line) {
+                all.append(line)
+            }
+        }
+    }
+
+    /// `column` with its goal, whichever of the two it is: `goal_steps`
+    /// and `steps`, `goal_ml` and `total_ml`.
+    private static func goalPair(
+        of column: ResultTable.Column,
+        in table: ResultTable
+    ) -> (goal: ResultTable.Column, value: ResultTable.Column)? {
+        func parts(_ column: ResultTable.Column) -> (group: String, isGoal: Bool, measure: Set<String>) {
+            let path = column.name.lowercased().split(separator: ".").map(String.init)
+            let words = Set((path.last ?? "").split { !($0.isLetter || $0.isNumber) }.map(String.init))
+            let goals: Set<String> = ["goal", "target"]
+            return (
+                path.dropLast().joined(separator: "."),
+                !words.isDisjoint(with: goals),
+                words.subtracting(goals).subtracting(self.figureNames)
+            )
+        }
+        let mine = parts(column)
+        let others = table.numberColumns.filter { other in
+            let theirs = parts(other)
+            return theirs.group == mine.group && theirs.isGoal != mine.isGoal && theirs.measure == mine.measure
+        }
+        guard others.count == 1, let other = others.first else {
+            return nil
+        }
+        return mine.isGoal ? (column, other) : (other, column)
     }
 }

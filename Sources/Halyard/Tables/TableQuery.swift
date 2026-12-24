@@ -127,11 +127,6 @@ public struct TableQuery: Sendable, Equatable, Codable {
 
     func workOut(from tables: [ResultTable], timeZone: TimeZone) throws -> WorkedOut {
         let (table, column) = try self.resolve(in: tables)
-        var rows = table.rows
-        var scope = "all \(rows.count) rows"
-        if let span = table.span(of: rows, timeZone: timeZone) {
-            scope += " (\(span))"
-        }
         if self.operation == .valueOnDate {
             let found = try self.value(on: self.date, of: column, in: table, timeZone: timeZone)
             return WorkedOut(statement: found.text, value: found.value)
@@ -140,6 +135,17 @@ public struct TableQuery: Sendable, Equatable, Codable {
         // asked, with nothing to show for it.
         guard self.date == nil else {
             throw TableQueryError.dateNotUsed(self.operation)
+        }
+        let (rows, scope) = try self.rowsInScope(of: table, timeZone: timeZone)
+        return try self.calculate(column, over: rows, of: table, scope: scope, timeZone: timeZone)
+    }
+
+    /// The rows of `table` in `span` and `period`, and what to call them.
+    func rowsInScope(of table: ResultTable, timeZone: TimeZone) throws -> ([[String: JSONValue]], String) {
+        var rows = table.rows
+        var scope = "all \(rows.count) rows"
+        if let span = table.span(of: rows, timeZone: timeZone) {
+            scope += " (\(span))"
         }
         if let span = self.span {
             guard table.dateColumn != nil else {
@@ -158,13 +164,11 @@ public struct TableQuery: Sendable, Equatable, Codable {
             rows = rows.filter { table.day(of: $0, timeZone: timeZone).map { $0 >= first } ?? false }
             scope = "\(first) to \(newest), \(rows.count) \(rows.count == 1 ? "row" : "rows")"
         }
-        return try self.calculate(column, over: rows, of: table, scope: scope, timeZone: timeZone)
+        return (rows, scope)
     }
 
-    // MARK: Private
-
     /// The one number column this query names.
-    private func resolve(in tables: [ResultTable]) throws -> (ResultTable, ResultTable.Column) {
+    func resolve(in tables: [ResultTable]) throws -> (ResultTable, ResultTable.Column) {
         let wanted = self.column.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let all = tables.flatMap { table in table.columns.map { (table, $0) } }
         let exact = all.filter { table, column in
@@ -184,6 +188,8 @@ public struct TableQuery: Sendable, Equatable, Codable {
         }
         return first
     }
+
+    // MARK: Private
 
     private func value(
         on date: String?,

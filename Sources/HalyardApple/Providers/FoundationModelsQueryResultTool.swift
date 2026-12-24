@@ -81,22 +81,52 @@
             guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
                 throw TableQueryError.noTables(input.id)
             }
-            var details = self.details(input.question)
+            let key = [
+                input.id, input.question.lowercased(), self.userMessage ?? "", self.now().formatted(.iso8601.year().month().day()),
+            ].joined(separator: "|")
+            if let answer = await self.given.answer(to: key) {
+                return Output(answer: "Asked before, with the same answer. Reply to the user with it now: " + answer)
+            }
+            let answer = try await self.answer(input.question, form: form)
+            await self.given.keep(answer, for: key)
+            return Output(answer: answer)
+        }
+
+        // MARK: Internal
+
+        /// Answers `question` from `form`.
+        func answer(_ question: String, form: TableQueryForm) async throws -> String {
+            var details = self.details(question)
             let namedDays = details.namedDays
             var picked: [String] = []
             do {
-                (picked, details) = try await self.fill(form, question: input.question, details: details)
+                (picked, details) = try await self.fill(form, question: question, details: details)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 queryLogger.notice("no column picked, so all are answered: \(error)")
             }
-            let columns = self.columns(picked: picked, question: input.question, form: form)
-            let answer = try form.answer(columns: columns, details: details)
-            return Output(answer: [namedDays, answer].compactMap(\.self).joined(separator: " "))
+            let columns = self.columns(picked: picked, question: question, form: form)
+            var parts = try [form.answer(columns: columns, details: details)]
+            if let added = self.addedTimes(question) {
+                // "Days I ate more than 2,500 calories?" was reworded with
+                // "in the last 7 days", and "and the average?" with the
+                // period it is really about. Nothing tells the two apart.
+                var limited = details
+                limited.times = added
+                try parts.append("If the user means a shorter time:\n" + form.answer(columns: columns, details: limited))
+            }
+            return ([namedDays].compactMap(\.self) + [parts.joined(separator: "\n")]).joined(separator: " ")
         }
 
-        // MARK: Internal
+        /// The times that only the rewording names, when the user wrote
+        /// a message of their own.
+        func addedTimes(_ question: String) -> [QuestionTime]? {
+            guard let userMessage, !userMessage.isEmpty, self.read(userMessage).times?.isEmpty == true else {
+                return nil
+            }
+            return self.read(question).times.flatMap { $0.isEmpty ? nil : $0 }
+        }
 
         /// The user's words decide; the model's rewording says what "it" is
         /// in "and the average?".
@@ -135,15 +165,15 @@
         /// written as digits.
         func details(_ question: String) -> QuestionDetails {
             let texts = [self.userMessage, question].compactMap(\.self).filter { !$0.isEmpty }
-            let read = texts.map { QuestionDetails(reading: $0, now: self.now(), timeZone: self.timeZone) }
-            // The user's words first: the rewording often drops the period.
-            // It counts for "and the average?", which names none.
-            let numbers = read.first { !$0.numbers.isEmpty }?.numbers ?? []
-            guard let named = read.first(where: { $0.times?.isEmpty != true }) else {
-                let isEnglish = !Self.isForeign(texts.first ?? "")
-                return QuestionDetails(times: isEnglish ? [] : nil, numbers: numbers)
+            let read = texts.map(self.read)
+            // The user's words first: the rewording changes them. Its
+            // numbers count when theirs have none.
+            var details = read.first ?? QuestionDetails()
+            details.numbers = read.first { !$0.numbers.isEmpty }?.numbers ?? []
+            if details.times?.isEmpty == true, Self.isForeign(texts.first ?? "") {
+                details.times = nil
             }
-            return QuestionDetails(times: named.times, numbers: numbers)
+            return details
         }
 
         /// The columns the model picks, and `details` with the time it
@@ -183,6 +213,11 @@
         private let userMessage: String?
         private let timeZone: TimeZone
         private let now: @Sendable () -> Date
+        private let given = GivenAnswers()
+
+        private func read(_ text: String) -> QuestionDetails {
+            QuestionDetails(reading: text, now: self.now(), timeZone: self.timeZone)
+        }
 
         private static func schema(columns: [String], asksForTime: Bool) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property
@@ -223,5 +258,29 @@
                 dependencies: []
             )
         }
+    }
+
+    // MARK: - GivenAnswers
+
+    /// What the tool has answered, because the model asked the same
+    /// question seven times in one turn, a session each.
+    private actor GivenAnswers {
+        // MARK: Internal
+
+        func answer(to key: String) -> String? {
+            self.answers[key]
+        }
+
+        func keep(_ answer: String, for key: String) {
+            // Enough for one turn, whatever the host's tool lives for.
+            if self.answers.count >= 20 {
+                self.answers.removeAll()
+            }
+            self.answers[key] = answer
+        }
+
+        // MARK: Private
+
+        private var answers: [String: String] = [:]
     }
 #endif

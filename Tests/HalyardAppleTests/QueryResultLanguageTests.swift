@@ -30,8 +30,16 @@
         func testTheUsersWordsComeBeforeTheRewording() {
             let asked = self.tool("Calories eaten in the last week?")
             XCTAssertEqual(asked.details("calories over the month").times, [.newest(.init(count: 1, unit: .weeks))])
+            XCTAssertNil(asked.addedTimes("calories yesterday"))
+        }
+
+        /// The model's own period is offered beside the whole, not
+        /// instead of it.
+        func testATimeOnlyTheRewordingNamesIsKeptApart() {
             let followUp = self.tool("And the average?")
-            XCTAssertEqual(followUp.details("average water yesterday").times, [.day("2026-12-19")])
+            XCTAssertEqual(followUp.details("average water yesterday").times, [])
+            XCTAssertEqual(followUp.addedTimes("average water yesterday"), [.day("2026-12-19")])
+            XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
         // MARK: Private
