@@ -65,47 +65,35 @@ struct QuestionTimeTests {
     @Test
     func theEvalQuestionsAreReadAsLabelled() throws {
         for question in QueryFormEval.questions where question.text.contains(/^[A-Za-z0-9 ,.?'$-]+$/) {
-            guard !["Wie viele", "Combien"].contains(where: question.text.hasPrefix) else {
+            guard !["Wie viele", "Combien", "Quanti"].contains(where: question.text.hasPrefix) else {
                 continue
             }
             let times = try #require(self.read(question.text), "\(question.text)")
             let result = try #require(QueryFormEval.results[question.result].flatMap { ResultTables(text: $0) })
-            let form = try #require(TableQueryForm(
-                result, times: times, timeZone: QueryFormEval.timeZone, now: QueryFormEval.now
-            ))
-            let bare = TableQuery(
-                column: question.query.column,
-                operation: question.query.operation,
-                threshold: question.query.threshold
-            )
+            let form = try #require(TableQueryForm(result, timeZone: QueryFormEval.timeZone))
             let expected = try #require(try question.expected())
-            #expect(try QueryFormEval.gives(expected, in: form.answer(bare)), "\(question.text): \(times)")
+            let answer = try form.answer(columns: [question.query.column], details: self.details(question.text))
+            #expect(QueryFormEval.gives(expected, in: answer), "\(question.text): \(times) \(answer)")
         }
     }
 
-    @Test
-    func theFormAsksOnlyWhatCodeCouldNotRead() throws {
-        let result = try #require(QueryFormEval.results["health"].flatMap { ResultTables(text: $0) })
-        let day = try #require(TableQueryForm(result, times: [.day("2026-12-19")]))
-        let none = try #require(TableQueryForm(result, times: []))
-        let unread = try #require(TableQueryForm(result, times: nil))
-        #expect(!day.asksForTime && day.operations.contains(.valueOnDate))
-        #expect(!none.asksForTime && !none.operations.contains(.valueOnDate))
-        #expect(!none.instructions.contains("value_on_date"))
-        #expect(unread.asksForTime && unread.instructions.contains("last_unit"))
-    }
-
-    @Test
-    func aDayWithoutARowIsSaid() throws {
-        let result = try #require(QueryFormEval.results["health"].flatMap { ResultTables(text: $0) })
-        let form = try #require(TableQueryForm(result, times: [.day("2026-10-01")]))
-        let answer = try form.answer(.init(column: "activity.steps", operation: .total))
-        #expect(answer.hasPrefix("There is no row for 2026-10-01."))
+    @Test(arguments: [
+        ("How many days did I drink over 2,500 ml?", [2500.0]), ("More than 7.5 hours of sleep?", [7.5]),
+        ("How often did I beat 10k steps?", [10000]), ("Days under 100g of protein in the last 10 days", [100]),
+        ("How many shops made over $18,000?", [18000]), ("Steps on December 5, 2026?", []),
+        ("Average of the last 3 weeks", []),
+    ])
+    func aNumberToCompareWithIsRead(_ text: String, _ numbers: [Double]) {
+        #expect(self.details(text).numbers == numbers)
     }
 
     // MARK: Private
 
     private func read(_ text: String) -> [QuestionTime]? {
-        QuestionTime.read(text, now: QueryFormEval.now, timeZone: QueryFormEval.timeZone)
+        self.details(text).times
+    }
+
+    private func details(_ text: String) -> QuestionDetails {
+        QuestionDetails(reading: text, now: QueryFormEval.now, timeZone: QueryFormEval.timeZone)
     }
 }

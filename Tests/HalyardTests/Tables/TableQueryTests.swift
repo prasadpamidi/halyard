@@ -87,34 +87,65 @@ struct TableQueryTests {
 // MARK: - TableQueryFormTests
 
 struct TableQueryFormTests {
-    static func form() throws -> TableQueryForm {
-        let result = try #require(ResultTables(text: WeekLayouts.all[2].text))
-        let pacific = try #require(TimeZone(identifier: "America/Los_Angeles"))
-        // 7 PM on the 20th in California, already the 21st in UTC.
-        return try #require(TableQueryForm(result, timeZone: pacific, now: Date(timeIntervalSince1970: 1_797_822_000)))
-    }
+    // MARK: Internal
 
     @Test
-    func theFormListsTheColumnsAndTheUsersDay() throws {
+    func theFormListsTheColumns() throws {
         let form = try Self.form()
         #expect(form.columns == ["hydration.goal_ml", "hydration.total_ml"])
-        #expect(form.instructions.contains("Today is 2026-12-20."))
         #expect(form.instructions.contains("- hydration.total_ml: 1200 to 2850"))
+        #expect(!form.instructions.contains("Today"))
+    }
+
+    /// 7 PM on the 20th in California, already the 21st in UTC.
+    @Test
+    func theModelIsToldTheUsersDayWhenItHasToReadTheTime() throws {
+        let pacific = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let text = TableQueryForm.timeInstructions(now: Date(timeIntervalSince1970: 1_797_822_000), timeZone: pacific)
+        #expect(text.contains("Today is 2026-12-20, yesterday was 2026-12-19, the day before that 2026-12-18."))
     }
 
     @Test
-    func aStrayDateIsAnsweredBothWays() throws {
-        let answer = try Self.form().answer(
-            TableQuery(column: "hydration.total_ml", operation: .total, date: "2026-12-14")
+    func everyFigureIsGivenUnderItsName() throws {
+        let answer = try Self.form().answer(columns: ["hydration.total_ml"], details: .init(numbers: [2100]))
+        #expect(answer.hasPrefix("Over all 7 rows (2026-12-14 to 2026-12-20).\nTotal hydration.total_ml: 14700."))
+        #expect(answer.contains("Average hydration.total_ml: 2100."))
+        #expect(answer.contains("Highest hydration.total_ml: 2850 (on "))
+        #expect(answer.contains("Lowest hydration.total_ml: 1200 (on "))
+        #expect(answer.contains("of 7 rows have hydration.total_ml above 2100"))
+        #expect(answer.contains("of 7 rows have hydration.total_ml below 2100"))
+    }
+
+    @Test
+    func aDayIsAnsweredWithItsValueAlone() throws {
+        let form = try Self.form()
+        let day = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-12-14")]))
+        #expect(day == "hydration.total_ml on 2026-12-14: 2100.")
+        let missing = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-10-01")]))
+        #expect(missing.hasPrefix("There is no row for 2026-10-01."))
+    }
+
+    @Test
+    func columnsOfOneTableShareTheirScope() throws {
+        let answer = try Self.form().answer(columns: [], details: .init())
+        #expect(answer.contains("Total hydration.goal_ml") && answer.contains("Total hydration.total_ml"))
+        #expect(answer.components(separatedBy: "Over all 7 rows").count == 2)
+    }
+
+    @Test
+    func aTimeIsNotDroppedSilentlyWhenTheDataHasNoDates() throws {
+        let shops = try #require(ResultTables(text: #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#))
+        let answer = try #require(TableQueryForm(shops)).answer(
+            columns: ["staff"], details: .init(times: [.day("2026-12-14")])
         )
-        #expect(answer.contains("Total hydration.total_ml: 14700."))
-        #expect(answer.contains("hydration.total_ml on 2026-12-14: 2100."))
+        #expect(answer.hasPrefix("The data has no dates, so this covers all of it."))
+        #expect(answer.contains("Total staff: 8."))
     }
 
-    @Test
-    func theOverviewAnswersWithoutTheModel() throws {
-        #expect(try Self.form().overview.contains(
-            "hydration.total_ml: highest 2850, lowest 1200, average 2100, total 14700."
-        ))
+    // MARK: Private
+
+    private static func form() throws -> TableQueryForm {
+        let result = try #require(ResultTables(text: WeekLayouts.all[2].text))
+        return try #require(TableQueryForm(result))
     }
 }

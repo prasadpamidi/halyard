@@ -108,6 +108,24 @@ public struct TableQuery: Sendable, Equatable, Codable {
     /// - Parameter timeZone: The user's, for rows that carry a moment
     ///   rather than a day.
     public func answer(from tables: [ResultTable], timeZone: TimeZone = .current) throws -> TableAnswer {
+        let result = try self.workOut(from: tables, timeZone: timeZone)
+        return TableAnswer(
+            text: [result.statement, result.scope].compactMap(\.self).joined(separator: " "),
+            value: result.value
+        )
+    }
+
+    // MARK: Internal
+
+    /// An answer with the rows it covers in a sentence of its own, so
+    /// that several over the same rows can share it.
+    struct WorkedOut {
+        let statement: String
+        var scope: String?
+        let value: Double?
+    }
+
+    func workOut(from tables: [ResultTable], timeZone: TimeZone) throws -> WorkedOut {
         let (table, column) = try self.resolve(in: tables)
         var rows = table.rows
         var scope = "all \(rows.count) rows"
@@ -115,7 +133,8 @@ public struct TableQuery: Sendable, Equatable, Codable {
             scope += " (\(span))"
         }
         if self.operation == .valueOnDate {
-            return try self.value(on: self.date, of: column, in: table, timeZone: timeZone)
+            let found = try self.value(on: self.date, of: column, in: table, timeZone: timeZone)
+            return WorkedOut(statement: found.text, value: found.value)
         }
         // Ignoring the date would answer another question than the one
         // asked, with nothing to show for it.
@@ -210,11 +229,11 @@ public struct TableQuery: Sendable, Equatable, Codable {
         of table: ResultTable,
         scope: String,
         timeZone: TimeZone
-    ) throws -> TableAnswer {
+    ) throws -> WorkedOut {
         let found = rows.compactMap { row in row[column.name]?.numberValue.map { (row: row, value: $0) } }
         let values = found.map(\.value)
         guard let highest = values.max(), let lowest = values.min() else {
-            return TableAnswer(text: "No \(column.name) was recorded in \(scope).", value: nil)
+            return WorkedOut(statement: "No \(column.name) was recorded in \(scope).", value: nil)
         }
         let total = values.reduce(0, +)
         let result: Double
@@ -249,12 +268,12 @@ public struct TableQuery: Sendable, Equatable, Codable {
         case .valueOnDate:
             throw TableQueryError.needsDate
         }
-        text += ". Over \(scope)"
-        text += values.count < rows.count ? "; \(rows.count - values.count) had no value." : "."
+        var note = "Over \(scope)"
+        note += values.count < rows.count ? "; \(rows.count - values.count) had no value." : "."
         if let whole = table.truncatedFrom {
-            text += " Only the first \(table.rows.count) of \(whole) rows were read."
+            note += " Only the first \(table.rows.count) of \(whole) rows were read."
         }
-        return TableAnswer(text: text, value: result)
+        return WorkedOut(statement: text + ".", scope: note, value: result)
     }
 }
 

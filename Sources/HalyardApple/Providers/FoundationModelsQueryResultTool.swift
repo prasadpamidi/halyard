@@ -13,12 +13,10 @@
     ///
     /// The chat's session fixes its tools before any result arrives, so
     /// their arguments can't list a result's columns. This tool takes the
-    /// question, and a second, short session with the real columns and
-    /// operations as closed choices turns it into a `TableQuery`. Which
-    /// days the question means is read by code (`QuestionTime`). In that
-    /// setup the model chose right for 46 of 48 questions over sixteen
-    /// layouts and 22 of 24 over twenty columns; writing JavaScript for
-    /// the same questions it got 3 of 48.
+    /// question, and a second, short session picks the column from the
+    /// result's own. Code reads the days and numbers in the question
+    /// (`QuestionDetails`) and works out every figure over them
+    /// (`TableQueryForm`), because the model did neither reliably.
     ///
     /// ```swift
     /// let query = registerFoundationModelsTool(FoundationModelsQueryResultTool())
@@ -80,27 +78,19 @@
 
         public func call(_ input: Input, context _: ToolContext) async throws -> Output {
             let result = try await QueryResultTool.tables(of: input.id, in: self.store)
-            let times = Self.times(
-                input.question,
-                userMessage: self.userMessage,
-                timeZone: self.timeZone,
-                now: self.now()
-            )
-            guard let form = TableQueryForm(result, times: times, timeZone: self.timeZone, now: self.now()) else {
+            guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
                 throw TableQueryError.noTables(input.id)
             }
+            var details = self.details(input.question)
+            var columns: [String] = []
             do {
-                let query = try await Self.fill(
-                    form,
-                    question: Self.prompt(input.question, userMessage: self.userMessage)
-                )
-                return try Output(answer: form.answer(query))
+                (columns, details) = try await self.fill(form, question: input.question, details: details)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                queryLogger.notice("query not filled in: \(error)")
-                return Output(answer: form.overview)
+                queryLogger.notice("no column picked, so all are answered: \(error)")
             }
+            return try Output(answer: form.answer(columns: columns, details: details))
         }
 
         // MARK: Internal
@@ -114,57 +104,52 @@
             return "The user wrote: \(userMessage.prefix(500))\nIn other words, perhaps wrongly: \(question.prefix(300))"
         }
 
-        /// The times the question names, `nil` when only the model can say:
-        /// `QuestionTime` reads English, and dates written as digits.
-        static func times(
-            _ question: String,
-            userMessage: String? = nil,
-            timeZone: TimeZone,
-            now: Date
-        ) -> [QuestionTime]? {
-            let texts = [userMessage, question].compactMap(\.self).filter { !$0.isEmpty }
+        /// What code reads from the question. `times` is `nil` when only
+        /// the model can say: `QuestionDetails` reads English, and dates
+        /// written as digits.
+        func details(_ question: String) -> QuestionDetails {
+            let texts = [self.userMessage, question].compactMap(\.self).filter { !$0.isEmpty }
+            let read = texts.map { QuestionDetails(reading: $0, now: self.now(), timeZone: self.timeZone) }
             // The user's words first: the rewording often drops the period.
             // It counts for "and the average?", which names none.
-            for text in texts {
-                guard let times = QuestionTime.read(text, now: now, timeZone: timeZone) else {
-                    return nil
-                }
-                if !times.isEmpty {
-                    return times
-                }
+            let numbers = read.first { !$0.numbers.isEmpty }?.numbers ?? []
+            guard let named = read.first(where: { $0.times?.isEmpty != true }) else {
+                let language = NLLanguageRecognizer.dominantLanguage(for: texts.first ?? "")
+                let isEnglish = language == nil || language == .english
+                return QuestionDetails(times: isEnglish ? [] : nil, numbers: numbers)
             }
-            let language = NLLanguageRecognizer.dominantLanguage(for: texts.first ?? "")
-            return language == nil || language == .english ? [] : nil
+            return QuestionDetails(times: named.times, numbers: numbers)
         }
 
-        /// `question` as the model fills in `form`.
-        static func fill(_ form: TableQueryForm, question: String) async throws -> TableQuery {
-            let session = LanguageModelSession(instructions: form.instructions)
-            let response = try await session.respond(
-                to: question,
-                schema: self.schema(for: form),
+        /// The columns the model picks, and `details` with the time it
+        /// read when code couldn't.
+        func fill(
+            _ form: TableQueryForm,
+            question: String,
+            details: QuestionDetails
+        ) async throws -> ([String], QuestionDetails) {
+            let asksForTime = details.times == nil
+            let time = TableQueryForm.timeInstructions(now: self.now(), timeZone: self.timeZone)
+            let session = LanguageModelSession(instructions: form.instructions + (asksForTime ? "\n" + time : ""))
+            let content = try await session.respond(
+                to: Self.prompt(question, userMessage: self.userMessage),
+                schema: Self.schema(columns: form.columns, asksForTime: asksForTime),
                 options: FoundationModels.GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)
-            )
-            let content = response.content
-            let operation = try content.value(String.self, forProperty: "operation")
-            guard let operation = TableQuery.Operation(rawValue: operation) else {
-                throw TableQueryError.unknownOperation(operation)
+            ).content
+            let columns = try [content.value(String.self, forProperty: "column")]
+            guard asksForTime else {
+                return (columns, details)
             }
-            var date: String?
-            var period: TableQuery.Period?
-            if form.asksForTime {
-                date = try content.value(String?.self, forProperty: "date")
+            var details = details
+            details.times = []
+            if let date = try content.value(String?.self, forProperty: "date"), !date.isEmpty {
+                details.times = [.day(date)]
+            } else if let last = try content.value(Int?.self, forProperty: "last"), last > 0 {
                 let unit = try content.value(String?.self, forProperty: "last_unit")
                     .flatMap(TableQuery.Period.Unit.init) ?? .days
-                period = try content.value(Int?.self, forProperty: "last").map { .init(count: $0, unit: unit) }
+                details.times = [.newest(.init(count: last, unit: unit))]
             }
-            return try TableQuery(
-                column: content.value(String.self, forProperty: "column"),
-                operation: operation,
-                date: date,
-                period: period,
-                threshold: content.value(Double?.self, forProperty: "threshold")
-            )
+            return (columns, details)
         }
 
         // MARK: Private
@@ -174,43 +159,36 @@
         private let timeZone: TimeZone
         private let now: @Sendable () -> Date
 
-        private static func schema(for form: TableQueryForm) throws -> GenerationSchema {
+        private static func schema(columns: [String], asksForTime: Bool) throws -> GenerationSchema {
             typealias Property = DynamicGenerationSchema.Property
-            func choice(_ name: String, of values: [String]) -> DynamicGenerationSchema {
-                DynamicGenerationSchema(name: name, anyOf: values)
-            }
             var properties = [
-                Property(name: "column", schema: choice("Column", of: form.columns)),
-                Property(name: "operation", schema: choice("Operation", of: form.operations.map(\.rawValue))),
+                Property(name: "column", schema: DynamicGenerationSchema(name: "Column", anyOf: columns)),
             ]
-            if form.asksForTime {
+            if asksForTime {
                 properties += [
                     Property(
                         name: "date",
-                        description: "YYYY-MM-DD, only for value_on_date",
+                        description: "YYYY-MM-DD",
                         schema: DynamicGenerationSchema(type: String.self),
                         isOptional: true
                     ),
                     Property(
                         name: "last",
-                        description: "Only when the question names the newest days, weeks or months: how many",
+                        description: "How many of the newest days, weeks or months",
                         schema: DynamicGenerationSchema(type: Int.self),
                         isOptional: true
                     ),
                     Property(
                         name: "last_unit",
                         description: "The unit of last",
-                        schema: choice("Unit", of: TableQuery.Period.Unit.allCases.map(\.rawValue)),
+                        schema: DynamicGenerationSchema(
+                            name: "Unit",
+                            anyOf: TableQuery.Period.Unit.allCases.map(\.rawValue)
+                        ),
                         isOptional: true
                     ),
                 ]
             }
-            properties.append(Property(
-                name: "threshold",
-                description: "Only for count_below and count_above",
-                schema: DynamicGenerationSchema(type: Double.self),
-                isOptional: true
-            ))
             return try GenerationSchema(
                 root: DynamicGenerationSchema(name: "Query", properties: properties),
                 dependencies: []

@@ -1,5 +1,49 @@
 import Foundation
 
+// MARK: - QuestionDetails
+
+/// What code can read out of a question without a model: the times it
+/// names, and the numbers it compares with.
+public struct QuestionDetails: Sendable, Equatable {
+    // MARK: Lifecycle
+
+    public init(times: [QuestionTime]? = [], numbers: [Double] = []) {
+        self.times = times
+        self.numbers = numbers
+    }
+
+    public init(reading text: String, now: Date = Date(), timeZone: TimeZone = .current) {
+        let today = TableDay.today(now, timeZone: timeZone)
+        // "2,500" is one number; "days, 5" is not.
+        let plain = text.lowercased().replacing(/(\d),(?=\d{3}(?!\d))/) { $0.1 }
+        let words = plain.split { !($0.isLetter || $0.isNumber || "-/.".contains($0)) }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".-/")) }
+            .filter { !$0.isEmpty }
+        var reader = QuestionTime.Reader(words: words, today: today, todayNumber: TableDay.number(of: today) ?? 0)
+        let times = reader.read()
+        self.times = reader.leftOver.contains(where: QuestionTime.isTimeWord) ? nil : times
+        self.numbers = reader.leftOver.compactMap(Self.number)
+    }
+
+    // MARK: Public
+
+    /// Each time once: none when the question names no time, and `nil`
+    /// when it seems to name one this can't read ("since Easter").
+    public var times: [QuestionTime]?
+    /// The numbers that belong to no time: 2500 in "over 2,500 ml".
+    public var numbers: [Double]
+
+    // MARK: Private
+
+    /// "2500", "7.5", "100g", "10k".
+    private static func number(_ word: String) -> Double? {
+        guard let match = word.wholeMatch(of: /(\d+(?:\.\d+)?)(k?)\p{L}{0,5}/), let value = Double(match.1) else {
+            return nil
+        }
+        return match.2 == "k" && word.hasSuffix("k") ? value * 1000 : value
+    }
+}
+
 // MARK: - QuestionTime
 
 /// The time a question names: "yesterday", "the last two weeks", "since
@@ -9,7 +53,7 @@ import Foundation
 /// Given a form with the period as fields it read "two weeks" as two days;
 /// given a list of periods to pick from it picked "last 7 days" for
 /// questions that name no time (60 and 49 of 80 right). This reads English;
-/// `TableQueryForm` leaves other languages, and times this can't read, to the model.
+/// `QuestionDetails` leaves other languages, and times this can't read, to the model.
 public enum QuestionTime: Sendable, Equatable {
     /// `yyyy-MM-dd`.
     case day(String)
@@ -18,18 +62,6 @@ public enum QuestionTime: Sendable, Equatable {
     /// First and last day.
     case span(from: String, to: String)
 
-    // MARK: Public
-
-    /// The times `text` names, each once: none when it names no time, and
-    /// `nil` when it seems to name one this can't read ("since Easter").
-    public static func read(_ text: String, now: Date = Date(), timeZone: TimeZone = .current) -> [QuestionTime]? {
-        let today = TableDay.today(now, timeZone: timeZone)
-        let words = text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "-" || $0 == "/") }.map(String.init)
-        var reader = Reader(words: words, today: today, todayNumber: TableDay.number(of: today) ?? 0)
-        let found = reader.read()
-        return reader.leftOver.contains(where: self.isTimeWord) ? nil : found
-    }
-
     // MARK: Internal
 
     /// Whether `text` holds something only a time would, read or not.
@@ -37,9 +69,9 @@ public enum QuestionTime: Sendable, Equatable {
         self.timeWords.contains(word) || word.wholeMatch(of: /\d{1,2}\/\d{1,2}(\/\d{2,4})?/) != nil
     }
 
-    // MARK: Private
+    // MARK: Fileprivate
 
-    private struct Reader {
+    fileprivate struct Reader {
         // MARK: Lifecycle
 
         init(words: [String], today: String, todayNumber: Int) {
@@ -322,6 +354,8 @@ public enum QuestionTime: Sendable, Equatable {
             return Self.numbers[first].map { ($0, 1) }
         }
     }
+
+    // MARK: Private
 
     private static let timeWords: Set<String> = [
         "ago", "since", "until", "between", "before", "after", "recent", "recently", "lately", "weekend", "weekends",

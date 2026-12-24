@@ -51,7 +51,7 @@ public enum QueryFormEval {
         """,
     ]
 
-    public static let questions: [Question] = Self.dev + Self.dev2 + Self.dev3 + Self.holdout
+    public static let questions: [Question] = Self.dev + Self.dev2 + Self.dev3 + Self.dev4 + Self.holdout
 
     /// Whether `answer`, a sentence from the model, gives `expected`:
     /// the number itself, or it rounded to a whole one.
@@ -180,7 +180,8 @@ public enum QueryFormEval {
         Self.about("trips", "Longest flight in km?", "flights.km", .highest),
     ].map { $0("dev") }
 
-    private static let holdout: [Question] = [
+    /// Held out until 2026-12-23.
+    private static let dev4: [Question] = [
         Self.health("How much water have I had so far today?", "hydration.total_ml", .valueOnDate, date: "2026-12-20"),
         Self.health("What did my water come to on Tuesday?", "hydration.total_ml", .valueOnDate, date: "2026-12-15"),
         Self.health("Give me my mean water intake for the past 12 days.", "hydration.total_ml", .average, last: 12),
@@ -220,6 +221,53 @@ public enum QueryFormEval {
         Self.about("shops", "What is the best rating any shop has?", "rating", .highest),
         Self.about("shops", "How many shops took fewer than 400 orders?", "sales.orders", .countBelow, threshold: 400),
         Self.about("trips", "What does a flight cost me on average?", "flights.cost", .average),
+    ].map { $0("dev") }
+
+    private static let holdout: [Question] = [
+        Self.health(
+            "Did I hit my water goal yesterday? How much was it?",
+            "hydration.total_ml",
+            .valueOnDate,
+            date: "2026-12-19"
+        ),
+        Self.health("Sum up my water for the past 6 days.", "hydration.total_ml", .total, last: 6),
+        Self.health("Water on my driest day this month?", "hydration.total_ml", .lowest, last: 20),
+        Self.health("How many separate drinks on Dec 8?", "hydration.logs_count", .valueOnDate, date: "2026-12-08"),
+        Self.health(
+            "How much food energy did I take in on Friday?",
+            "nutrition.calories",
+            .valueOnDate,
+            date: "2026-12-18"
+        ),
+        Self.health("Average calories eaten, last two weeks?", "nutrition.calories", .average, last: 14),
+        Self.health("Days I ate more than 2500 calories?", "nutrition.calories", .countAbove, threshold: 2500),
+        Self.health("Top protein day in the last three weeks?", "nutrition.protein_g", .highest, last: 21),
+        Self.health(
+            "How many grams of carbs did I have on 2026-12-03?",
+            "nutrition.carbs_g",
+            .valueOnDate,
+            date: "2026-12-03"
+        ),
+        Self.health("Do I usually walk enough? What's my average?", "activity.steps", .average),
+        Self.health("Fewest steps in the last 9 days?", "activity.steps", .lowest, last: 9),
+        Self.health("Step total since last Monday?", "activity.steps", .total, last: 7),
+        Self.health("Energy burned by moving, all days added up?", "activity.kcal_burned", .total),
+        Self.health(
+            "How active was I five days ago, in minutes?",
+            "activity.active_min",
+            .valueOnDate,
+            date: "2026-12-15"
+        ),
+        Self.health("What's the longest I've slept in the past 10 nights?", "sleep.hours", .highest, last: 10),
+        Self.health("Nights below 5.5 hours of sleep?", "sleep.hours", .countBelow, threshold: 5.5),
+        Self.health("Minutes of deep sleep on average this week?", "sleep.deep_min", .average, last: 7),
+        Self.health("My readiness today?", "readiness.score", .valueOnDate, date: "2026-12-20"),
+        Self.health("Typical heart rate variability?", "readiness.hrv_ms", .average),
+        Self.health("What did the scale say on December 1st?", "body.weight_kg", .valueOnDate, date: "2026-12-01"),
+        Self.health("Quanti passi ho fatto ieri?", "activity.steps", .valueOnDate, date: "2026-12-19"),
+        Self.about("shops", "What did all the shops bring in together?", "sales.revenue", .total),
+        Self.about("shops", "Average number of employees per shop?", "staff", .average),
+        Self.about("trips", "What was the cheapest flight?", "flights.cost", .lowest),
     ].map { $0("holdout") }
 
     private static func about(

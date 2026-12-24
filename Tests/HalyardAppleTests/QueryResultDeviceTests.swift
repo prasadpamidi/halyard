@@ -10,7 +10,7 @@
     // MARK: - QueryResultDeviceTests
 
     /// Exact answers from tool results on Apple's on-device model: how
-    /// often it fills in the query form right, and what a whole turn
+    /// often the query tool's answer holds the right number, and what a whole turn
     /// answers with and without the query tool.
     ///
     /// Mac only, about 16 minutes: `HALYARD_STRESS_DEVICE_REPORT=<path>
@@ -35,28 +35,30 @@
             for question in QueryFormEval.questions {
                 let text = try XCTUnwrap(QueryFormEval.results[question.result])
                 let form = try XCTUnwrap(TableQueryForm(
-                    XCTUnwrap(ResultTables(text: text)),
-                    times: FoundationModelsQueryResultTool.times(
-                        question.text, timeZone: QueryFormEval.timeZone, now: QueryFormEval.now
-                    ),
-                    timeZone: QueryFormEval.timeZone,
-                    now: QueryFormEval.now
+                    XCTUnwrap(ResultTables(text: text)), timeZone: QueryFormEval.timeZone
                 ))
+                let tool = FoundationModelsQueryResultTool(
+                    timeZone: QueryFormEval.timeZone, now: { QueryFormEval.now }
+                )
                 let expected = try XCTUnwrap(question.expected())
+                let read = tool.details(question.text)
                 asked[question.split, default: 0] += 1
                 do {
-                    let query = try await FoundationModelsQueryResultTool.fill(form, question: question.text)
-                    let answer = try form.answer(query)
+                    let (columns, details) = try await tool.fill(form, question: question.text, details: read)
+                    let answer = try form.answer(columns: columns, details: details)
                     // The column has to be right too: two can share a value.
-                    if query.column != question.query.column || !QueryFormEval.gives(expected, in: answer) {
+                    if !columns.contains(question.query.column) || !QueryFormEval.gives(expected, in: answer) {
                         wrong[question.split, default: 0] += 1
-                        lines.append("- \(question.split) \"\(question.text)\": \(query) -> \(answer)")
+                        lines.append("- \(question.split) \"\(question.text)\": \(columns) \(details) -> \(answer)")
                     }
                 } catch {
                     // The tool then answers with every column's figures.
-                    lines.append("- fallback has the number: \(QueryFormEval.gives(expected, in: form.overview))")
+                    let answer = try form.answer(columns: [], details: read)
                     wrong[question.split, default: 0] += 1
-                    lines.append("- \(question.split) \"\(question.text)\": \(String(describing: error).prefix(160))")
+                    lines.append(
+                        "- \(question.split) \"\(question.text)\": \(String(describing: error).prefix(160)); "
+                            + "fallback has the number: \(QueryFormEval.gives(expected, in: answer))"
+                    )
                 }
             }
             for (split, count) in asked.sorted(by: { $0.key < $1.key }) {
