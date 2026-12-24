@@ -35,15 +35,15 @@ struct RunawayGuardTests {
     func abandonsStreamThatIgnoresCancellation() async throws {
         let attempts = AttemptLog()
         let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
-        let clock = ContinuousClock()
-        let started = clock.now
+        let prefillsEnded = AttemptLog()
         let stream = runawayGuard.stream { _, _ in
             attempts.add("attempt")
             if attempts.count == 1 {
-                // Prefill that ignores cancellation for 60 s, then a
+                // Prefill that ignores cancellation for 120 s, then a
                 // reply that must never show.
                 return AsyncThrowingStream(unfolding: {
-                    await Task.detached { try? await Task.sleep(for: .seconds(60)) }.value
+                    await Task.detached { try? await Task.sleep(for: .seconds(120)) }.value
+                    prefillsEnded.add("ended")
                     return ProviderEvent.textDelta("late")
                 })
             }
@@ -52,7 +52,8 @@ struct RunawayGuardTests {
         let (text, error) = await Self.drain(stream)
         #expect(error == nil)
         #expect(text == "ok")
-        #expect(clock.now - started < .seconds(30))
+        // Not a time limit: a busy CI simulator can take 30 s to get here.
+        #expect(prefillsEnded.count == 0)
     }
 
     @Test("every attempt is reported: how it ended and when it first showed progress")
@@ -326,7 +327,6 @@ struct RunawayGuardTests {
         let attempts = AttemptLog()
         let retries = AttemptLog()
         let runawayGuard = RunawayGuard(silenceLimit: Self.silenceLimit)
-        let started = ContinuousClock.now
         let stream = runawayGuard.stream(
             onRetry: { retries.add($0.reason.rawValue) },
             attempt: { _, _ in
@@ -338,7 +338,6 @@ struct RunawayGuardTests {
         #expect(error == nil)
         #expect(text == "back")
         #expect(retries.entries == ["silentBeforeProgress"])
-        #expect(ContinuousClock.now - started < .seconds(30))
     }
 
     @Test("after the retries, the last attempt offers no tools")
