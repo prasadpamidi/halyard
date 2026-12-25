@@ -89,7 +89,7 @@
                 }
 
                 let toolNames = self.toolNameMap(in: history)
-                for message in history where message.role != .system {
+                for message in AnswerOrder.answersLast(in: history) where message.role != .system {
                     try entries.append(contentsOf: self.multimodalEntries(
                         for: message,
                         toolNames: toolNames,

@@ -359,7 +359,8 @@
         /// messages collapse into a single `Instructions` entry (along
         /// with the configured default instructions and the bridge tool
         /// definitions). Other roles map to their corresponding entry
-        /// type one-for-one.
+        /// type one-for-one, except that a turn's answer comes after the
+        /// results it was written from (`AnswerOrder`).
         static func buildTranscript(
             history: [Message],
             defaultInstructions: String?,
@@ -375,7 +376,7 @@
             }
 
             let toolNameByCallId = Self.toolNameMap(in: history)
-            for message in history where message.role != .system {
+            for message in AnswerOrder.answersLast(in: history) where message.role != .system {
                 entries.append(contentsOf: self.entries(for: message, toolNames: toolNameByCallId))
             }
             return Transcript(entries: entries)
