@@ -121,11 +121,14 @@
                 defaultInstructions: nil,
                 toolDefinitions: []
             )
-            // prompt, response (text), toolCalls, toolOutput → 4 entries.
-            XCTAssertEqual(transcript.count, 4)
+            // What the model did, in order: the answer comes last.
+            XCTAssertEqual(
+                transcript.map(transcriptEntryKind),
+                ["prompt", "toolCalls", "toolOutput", "response"]
+            )
 
-            guard case let .toolOutput(output) = transcript[3] else {
-                XCTFail("Expected last entry to be toolOutput")
+            guard case let .toolOutput(output) = transcript[2] else {
+                XCTFail("Expected the third entry to be toolOutput")
                 return
             }
             XCTAssertEqual(output.toolName, "echo", "tool name should be reconstructed from prior assistant call")
