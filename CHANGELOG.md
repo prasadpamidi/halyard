@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-25
+
 ### Fixed
 
 - A chat rebuilt from saved messages, such as one reopened after a restart, gives Apple's model each answer after the tool results it came from. It came before them, and the model then answered the next question without calling a tool, with made-up numbers.
