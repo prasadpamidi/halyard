@@ -236,7 +236,7 @@ public struct TableQuery: Sendable, Equatable, Codable {
             return TableAnswer(text: "\(column.name) on \(day): \(shown).", value: numbers.first)
         }
         let listed = values.prefix(12).map { $0.numberValue.map { column.shown($0) } ?? ResultTable.text($0) }
-        var text = "\(column.name) on \(day), \(values.count) entries: \(listed.joined(separator: ", "))"
+        var text = "\(column.name) on \(day), \(values.count) entries: \(listed.joined(separator: "; "))"
         text += values.count > 12 ? " and \(values.count - 12) more." : "."
         guard column.kind == .number else {
             return TableAnswer(text: text, value: nil)
@@ -426,8 +426,11 @@ extension ResultTable {
 }
 
 extension ResultTable.Column {
+    /// "16,080". Without the separators, Apple's model read a total of
+    /// 16080 and told the user 21,300.
     func shown(_ value: Double) -> String {
-        let number = TableNumber.format(value)
+        let plain = TableNumber.format(value)
+        let number = TableNumber.isIdentifier(self.name) ? plain : TableNumber.grouped(plain)
         guard let unit else {
             return number
         }

@@ -62,7 +62,7 @@ struct TableQueryTests {
             try TableQuery(column: "total_ml", operation: .total, period: .init(count: count, unit: unit))
                 .answer(from: tables)
         }
-        #expect(try total(2, .days).text == "Total hydration.total_ml: 4050. Over 2026-12-19 to 2026-12-20, 2 rows.")
+        #expect(try total(2, .days).text == "Total hydration.total_ml: 4,050. Over 2026-12-19 to 2026-12-20, 2 rows.")
         #expect(try total(1, .weeks).value == 14700)
         #expect(try total(0, .days).value == 14700, "A model that writes 0 means no period")
         #expect(try total(.max, .months).value == 14700)
@@ -83,7 +83,7 @@ struct TableQueryTests {
         let answer = try TableQuery(column: "total_ml", operation: .countAbove, threshold: 2300)
             .answer(from: Self.tables())
         #expect(answer.value == 2)
-        #expect(answer.text.contains("2 of 7 rows have hydration.total_ml above 2300, and 1 more exactly 2300"))
+        #expect(answer.text.contains("2 of 7 rows have hydration.total_ml above 2,300, and 1 more exactly 2,300"))
     }
 
     @Test
@@ -104,7 +104,7 @@ struct TableQueryFormTests {
     func theFormListsTheColumns() throws {
         let form = try Self.form()
         #expect(form.columns == ["hydration.goal_ml", "hydration.total_ml"])
-        #expect(form.instructions.contains("- hydration.total_ml: 1200 to 2850"))
+        #expect(form.instructions.contains("- hydration.total_ml: 1,200 to 2,850"))
         #expect(!form.instructions.contains("Today"))
     }
 
@@ -119,12 +119,12 @@ struct TableQueryFormTests {
     @Test
     func everyFigureIsGivenUnderItsName() throws {
         let answer = try Self.form().answer(columns: ["hydration.total_ml"], details: .init(numbers: [2100]))
-        #expect(answer.hasPrefix("Over all 7 rows (2026-12-14 to 2026-12-20).\nTotal hydration.total_ml: 14700."))
-        #expect(answer.contains("Average hydration.total_ml: 2100."))
-        #expect(answer.contains("Highest hydration.total_ml: 2850 (on "))
-        #expect(answer.contains("Lowest hydration.total_ml: 1200 (on "))
-        #expect(answer.contains("of 7 rows have hydration.total_ml above 2100"))
-        #expect(answer.contains("of 7 rows have hydration.total_ml below 2100"))
+        #expect(answer.hasPrefix("Over all 7 rows (2026-12-14 to 2026-12-20).\nTotal hydration.total_ml: 14,700."))
+        #expect(answer.contains("Average hydration.total_ml: 2,100."))
+        #expect(answer.contains("Highest hydration.total_ml: 2,850 (on "))
+        #expect(answer.contains("Lowest hydration.total_ml: 1,200 (on "))
+        #expect(answer.contains("of 7 rows have hydration.total_ml above 2,100"))
+        #expect(answer.contains("of 7 rows have hydration.total_ml below 2,100"))
     }
 
     @Test
@@ -160,7 +160,7 @@ struct TableQueryFormTests {
     func aDayIsAnsweredWithItsValueAlone() throws {
         let form = try Self.form()
         let day = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-12-14")]))
-        #expect(day == "hydration.total_ml on 2026-12-14: 2100.")
+        #expect(day == "hydration.total_ml on 2026-12-14: 2,100.")
         let missing = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-10-01")]))
         #expect(missing.hasPrefix("There is no row for 2026-10-01."))
     }
@@ -190,7 +190,7 @@ struct TableQueryFormTests {
         let health = try #require(QueryFormEval.results["health"].flatMap { ResultTables(text: $0) })
         let form = try #require(TableQueryForm(health))
         let yesterday = QuestionDetails(times: [.day("2026-12-19")], mentionsGoal: true)
-        let expected = "hydration.total_ml, 1600, is 1200 below hydration.goal_ml, 2800."
+        let expected = "hydration.total_ml, 1,600, is 1,200 below hydration.goal_ml, 2,800."
         #expect(try form.answer(columns: ["hydration.total_ml"], details: yesterday).hasSuffix(expected))
         #expect(try form.answer(columns: ["hydration.goal_ml"], details: yesterday).hasSuffix(expected))
         let steps = try form.answer(columns: ["activity.steps"], details: .init(mentionsGoal: true))

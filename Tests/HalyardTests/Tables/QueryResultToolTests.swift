@@ -23,8 +23,8 @@ struct QueryResultToolTests {
 
         #expect(policy.tokenCounter.count(text: text) <= 500)
         #expect(text.contains("Table days: 200 rows, 2026-01-01 to 2026-07-19. Columns:"), "\(text)")
-        #expect(text.contains("- hydration.total_ml: 1000 to 1199"))
-        #expect(text.contains("2026-07-19 | hydration.goal_ml 3000 | hydration.total_ml 1199"))
+        #expect(text.contains("- hydration.total_ml: 1,000 to 1,199"))
+        #expect(text.contains("2026-07-19 | hydration.goal_ml 3,000 | hydration.total_ml 1,199"))
         #expect(!text.contains("Only the start is shown"))
 
         let id = try #require(ToolResultDigest.queryReference(in: text))
@@ -32,7 +32,7 @@ struct QueryResultToolTests {
             .init(id: id, column: "hydration.total_ml", operation: "total"),
             context: ToolContext()
         )
-        #expect(answer.answer.hasPrefix("Total hydration.total_ml: 219900."))
+        #expect(answer.answer.hasPrefix("Total hydration.total_ml: 219,900."))
     }
 
     @Test
@@ -101,7 +101,7 @@ struct QueryResultToolTests {
         let text = await policy.bound(Self.month(), toolName: "t", readerAvailable: false, queryAvailable: true)
         let short = try #require(ToolResultDigest.shrink(text, to: 200, tokenCounter: policy.tokenCounter))
         #expect(policy.tokenCounter.count(text: short) <= 210)
-        #expect(short.contains("- hydration.total_ml: 1000 to 1199"))
+        #expect(short.contains("- hydration.total_ml: 1,000 to 1,199"))
         #expect(ToolResultDigest.queryReference(in: short) == ToolResultDigest.queryReference(in: text))
         // Shortened again as the chat grows.
         #expect(ToolResultDigest.shrink(short, to: 150, tokenCounter: policy.tokenCounter) != nil)

@@ -496,14 +496,6 @@ enum ToolResultDigest {
     }
 
     private static func grouped(_ value: Int) -> String {
-        let digits = String(value)
-        var out = ""
-        for (index, character) in digits.enumerated() {
-            if index > 0, (digits.count - index).isMultiple(of: 3) {
-                out.append(",")
-            }
-            out.append(character)
-        }
-        return out
+        TableNumber.grouped(String(value))
     }
 }
