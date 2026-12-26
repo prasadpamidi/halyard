@@ -46,17 +46,17 @@
         /// lowest, and got all of them each time.
         func testFiguresTheTurnHasAreNotGivenTwice() async {
             let given = GivenAnswers()
-            let week = "Over the week.\nTotal ml: 5.\nEach ml: 1; 2."
+            let week = "Over the week.\nAverage ml: 5.\nEach ml: 1; 2."
             let first = await given.keep(week, for: "total", id: "a")
             XCTAssertEqual(first, week)
-            let fewer = await given.keep("Over the week.\nTotal ml: 5.", for: "average", id: "a")
+            let fewer = await given.keep("Over the week.\nAverage ml: 5.", for: "average", id: "a")
             XCTAssertNil(fewer)
-            let besides = await given.keep("Over the week.\nTotal ml: 5.\nTotal cups: 2.", for: "daily", id: "a")
+            let besides = await given.keep("Over the week.\nAverage ml: 5.\nAverage cups: 2.", for: "daily", id: "a")
             XCTAssertNil(besides, "The best column's figures were given, so cups would pass for them")
-            let goal = await given.keep("Over the week.\nTotal ml: 5.\nml was below goal.", for: "goal", id: "a")
+            let goal = await given.keep("Over the week.\nAverage ml: 5.\nml was below goal.", for: "goal", id: "a")
             XCTAssertEqual(goal, "Over the week.\nml was below goal.")
-            let litres = await given.keep("Over the week.\nTotal litres: 1.\nTotal ml: 5.", for: "litres", id: "a")
-            XCTAssertEqual(litres, "Over the week.\nTotal litres: 1.")
+            let litres = await given.keep("Over the week.\nAverage litres: 1.\nAverage ml: 5.", for: "litres", id: "a")
+            XCTAssertEqual(litres, "Over the week.\nAverage litres: 1.")
             let elsewhere = await given.keep(week, for: "total", id: "b")
             XCTAssertEqual(elsewhere, week)
         }

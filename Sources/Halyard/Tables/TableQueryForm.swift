@@ -87,7 +87,7 @@ public struct TableQueryForm: Sendable {
     }
 
     /// Every figure of `columns` over the times in `details`: the value
-    /// on a day, or the total, average, highest and lowest of a longer
+    /// on a day, or the average, highest, lowest and sum of a longer
     /// time, and how many rows are above and below each number. A short
     /// time also gets the first column's value in each row: asked to show
     /// a week, Apple's model made up the days it was given only the total of.
@@ -215,7 +215,11 @@ public struct TableQueryForm: Sendable {
         let counts = try numbers.prefix(2).flatMap { number in
             try [TableQuery.Operation.countAbove, .countBelow].map { try workOut($0, threshold: number).statement }
         }
-        return (([first.statement] + others + counts).joined(separator: " "), first.scope)
+        // Last, and not called a total: "Total mood: 39" came first and was
+        // given as the month's mood. Nothing in the data says which numbers
+        // are for adding up.
+        let sum = first.count > 1 ? ["Sum of the \(first.count) rows: \(first.shown)."] : []
+        return ((others + sum + counts).joined(separator: " "), first.scope)
     }
 
     /// "Each hydration.total_ml: 2026-12-17: 3040 ml; 2026-12-18: …", or

@@ -123,6 +123,9 @@ public struct TableQuery: Sendable, Equatable, Codable {
         let statement: String
         var scope: String?
         let value: Double?
+        /// `value` as the statement writes it, and how many rows it is from.
+        var shown = ""
+        var count = 0
     }
 
     func workOut(from tables: [ResultTable], timeZone: TimeZone) throws -> WorkedOut {
@@ -296,7 +299,13 @@ public struct TableQuery: Sendable, Equatable, Codable {
         if let whole = table.truncatedFrom {
             note += " Only the first \(table.rows.count) of \(whole) rows were read."
         }
-        return WorkedOut(statement: text + ".", scope: note, value: result)
+        return WorkedOut(
+            statement: text + ".",
+            scope: note,
+            value: result,
+            shown: column.shown(result),
+            count: values.count
+        )
     }
 }
 

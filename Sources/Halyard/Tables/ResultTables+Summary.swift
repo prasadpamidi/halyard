@@ -69,11 +69,12 @@ extension ResultTables {
                 break
             }
         }
-        let others = self.values.filter { !$0.isNote }.prefix(20)
-        if !others.isEmpty, add("Also:") {
-            for value in others where !add("- \(value.name): \(ResultTable.text(value.value).prefix(300))") {
+        var heading = "Also:\n"
+        for value in self.values.filter({ !$0.isNote }).prefix(20) {
+            guard add("\(heading)- \(value.name): \(ResultTable.text(value.value).prefix(300))") else {
                 break
             }
+            heading = ""
         }
         for table in self.tables {
             let rows = table.newestFirst(timeZone: timeZone)

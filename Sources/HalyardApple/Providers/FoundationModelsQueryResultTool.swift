@@ -326,7 +326,7 @@
             }
             let hadTheBest = all.first { !isHeading($0) }.map(earlier.contains) ?? false
             let new = all.filter { line in
-                !earlier.contains(line) && !(hadTheBest && (line.hasPrefix("Total ") || line.hasPrefix("Each ")))
+                !earlier.contains(line) && !(hadTheBest && (line.hasPrefix("Average ") || line.hasPrefix("Each ")))
             }
             guard new.contains(where: { !isHeading($0) }) else {
                 return nil
