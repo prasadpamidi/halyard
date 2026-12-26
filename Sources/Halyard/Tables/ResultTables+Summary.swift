@@ -34,6 +34,10 @@ extension ResultTables {
     ///
     /// Cutting the JSON short instead showed a small model the first
     /// third of a week and left it to guess the rest.
+    ///
+    /// A `note` beside the data comes first, and each number's
+    /// total and average stand with its range. Without them the model had
+    /// read a week's total only once, and got it wrong in most answers.
     func summary(limit: Int, tokenCounter: any TokenCounter, timeZone: TimeZone) -> String {
         var lines: [String] = []
         var spent = 0
@@ -49,22 +53,28 @@ extension ResultTables {
         if let preface, !preface.isEmpty {
             _ = add(String(preface.prefix(600)))
         }
+        for note in self.values.filter(\.isNote) {
+            // Whole or not at all: half a sentence can say the opposite.
+            _ = add(ResultTable.text(note.value))
+        }
         for table in self.tables {
             guard add(table.heading(timeZone: timeZone)) else {
                 return lines.joined(separator: "\n")
             }
-            for (index, column) in table.columns.enumerated() where !add(table.line(for: column)) {
+            for (index, column) in table.mostTellingFirst().enumerated() where !add(table.line(
+                for: column,
+                withFigures: true
+            )) {
                 _ = add("- and \(table.columns.count - index) more columns")
                 break
             }
         }
-        if !self.values.isEmpty {
-            _ = add("Also:")
-            for value in self.values.prefix(20) {
-                guard add("- \(value.name): \(ResultTable.text(value.value).prefix(300))") else {
-                    break
-                }
+        var heading = "Also:\n"
+        for value in self.values.filter({ !$0.isNote }).prefix(20) {
+            guard add("\(heading)- \(value.name): \(ResultTable.text(value.value).prefix(300))") else {
+                break
             }
+            heading = ""
         }
         for table in self.tables {
             let rows = table.newestFirst(timeZone: timeZone)
@@ -82,6 +92,14 @@ extension ResultTables {
     }
 }
 
+extension ResultTables.Value {
+    /// The `note` a host or a server puts beside the data for the model to
+    /// act on: "You have one day of what the user asked about."
+    var isNote: Bool {
+        self.path == ["note"] && self.value.stringValue != nil
+    }
+}
+
 extension ResultTable {
     /// "Table days: 30 rows, 2026-11-21 to 2026-12-20. Columns:"
     func heading(timeZone: TimeZone) -> String {
@@ -92,8 +110,11 @@ extension ResultTable {
         return text + ". Columns:"
     }
 
-    /// "- hydration.total_ml: 1200 to 2850".
-    func line(for column: Column, named name: String? = nil) -> String {
+    /// "- hydration.total_ml: 1,200 to 2,850", or with figures
+    /// "- hydration.total_ml: 1,200 to 2,850, average 2,100, sum of the 7
+    /// rows 14,700". Called a total and put first, the sum of a month's
+    /// mood scores was given as the month's mood.
+    func line(for column: Column, named name: String? = nil, withFigures: Bool = false) -> String {
         let values = self.rows.compactMap { $0[column.name] }
         let detail: String
         switch column.kind {
@@ -101,7 +122,12 @@ extension ResultTable {
             let numbers = values.compactMap(\.numberValue)
             let low = numbers.min() ?? 0
             let high = numbers.max() ?? 0
-            detail = low == high ? "always \(column.shown(low))" : "\(column.shown(low)) to \(column.shown(high))"
+            let range = low == high ? "always \(column.shown(low))" : "\(column.shown(low)) to \(column.shown(high))"
+            let total = numbers.reduce(0, +)
+            detail = withFigures && low != high && self.truncatedFrom == nil && !TableNumber.isIdentifier(column.name)
+                ? "\(range), average \(column.shown(total / Double(numbers.count))), "
+                    + "sum of the \(numbers.count) rows \(column.shown(total))"
+                : range
         case .date:
             detail = "date"
         case .bool:
@@ -127,6 +153,22 @@ extension ResultTable {
             let shown = value.numberValue.map { column.shown($0) } ?? String(Self.text(value).prefix(80))
             return "\(column.name) \(shown)"
         }.joined(separator: " | ")
+    }
+
+    /// The columns, for when there isn't room for all: a week had its drinks
+    /// and its goal described, and the day's total left out. Those the same
+    /// in every row go last, and those deeper in a row after the others.
+    func mostTellingFirst() -> [Column] {
+        func rank(_ column: Column) -> Int {
+            guard column.name != self.dateColumn else {
+                return 0
+            }
+            let isConstant = self.rows.count > 1 && Set(self.rows.map { $0[column.name].map(Self.text) }).count == 1
+            return (isConstant ? 1000 : 0) + column.name.split(separator: ".").count
+        }
+        return self.columns.enumerated().map { (rank: rank($0.element), offset: $0.offset, column: $0.element) }
+            .sorted { ($0.rank, $0.offset) < ($1.rank, $1.offset) }
+            .map(\.column)
     }
 
     func newestFirst(timeZone: TimeZone) -> [[String: JSONValue]] {

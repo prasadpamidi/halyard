@@ -389,4 +389,18 @@ struct TableNumber {
         let rounded = (value * 100).rounded() / 100
         return rounded == rounded.rounded() && abs(rounded) < 1e15 ? String(Int(rounded)) : "\(rounded)"
     }
+
+    /// "-12,345.67" for "-12345.67".
+    static func grouped(_ number: String) -> String {
+        let start = number.firstIndex(where: \.isNumber) ?? number.startIndex
+        let digits = number[start...].prefix(while: \.isNumber)
+        var out = String(number[..<start])
+        for (index, digit) in digits.enumerated() {
+            if index > 0, (digits.count - index).isMultiple(of: 3) {
+                out.append(",")
+            }
+            out.append(digit)
+        }
+        return out + number[digits.endIndex...]
+    }
 }

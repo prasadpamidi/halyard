@@ -325,8 +325,11 @@
                 line.contains("Over ") || line.hasSuffix(":")
             }
             let hadTheBest = all.first { !isHeading($0) }.map(earlier.contains) ?? false
+            // How a line of figures starts: with the average when it is
+            // from one row, else with the sum.
+            let figures = ["Sum of the ", "Average ", "Each "]
             let new = all.filter { line in
-                !earlier.contains(line) && !(hadTheBest && (line.hasPrefix("Total ") || line.hasPrefix("Each ")))
+                !earlier.contains(line) && !(hadTheBest && figures.contains(where: line.hasPrefix))
             }
             guard new.contains(where: { !isHeading($0) }) else {
                 return nil

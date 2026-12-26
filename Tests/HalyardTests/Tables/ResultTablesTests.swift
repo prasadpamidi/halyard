@@ -78,7 +78,7 @@ struct ResultTablesTests {
         #expect(tables.tables[1].rows.count == 14)
         let day = try Self.ask(tables, "ml", .valueOnDate, date: "2026-12-14")
         #expect(day.value == 2100)
-        #expect(day.text == "ml on 2026-12-14, 2 entries: 1050, 1050. Total 2100, average 1050.")
+        #expect(day.text == "ml on 2026-12-14, 2 entries: 1,050; 1,050. Total 2,100, average 1,050.")
     }
 
     @Test
@@ -86,7 +86,7 @@ struct ResultTablesTests {
         let tables = try #require(ResultTables(text: """
         [{"name":"Oats","price":"$3.50"},{"name":"Rice","price":"$2.25"},{"name":"Olive oil","price":"$1,012.00"}]
         """))
-        #expect(try Self.ask(tables, "price", .highest).text == "Highest price: $1012 (Olive oil). Over all 3 rows.")
+        #expect(try Self.ask(tables, "price", .highest).text == "Highest price: $1,012 (Olive oil). Over all 3 rows.")
         #expect(throws: TableQueryError.noDays("result")) {
             try Self.ask(tables, "price", .total, last: .init(count: 7, unit: .days))
         }
@@ -146,6 +146,20 @@ struct ResultTablesTests {
     func aRecordOnEachLineIsATable() throws {
         let result = try #require(ResultTables(text: "{\"day\":\"2026-12-17\",\"n\":1}\n{\"day\":\"2026-12-18\",\"n\":2}"))
         #expect(result.tables.map(\.rows.count) == [2])
+    }
+
+    /// Apple's model misread a bare 16080 in most of its answers.
+    @Test("Numbers are written with separators, years and ids aren't")
+    func separators() {
+        func shown(_ value: Double, in column: String = "total_ml") -> String {
+            ResultTable.Column(name: column, kind: .number).shown(value)
+        }
+        #expect(shown(16080) == "16,080")
+        #expect(shown(1_234_567.891) == "1,234,567.89")
+        #expect(shown(-12345.5) == "-12,345.5")
+        #expect(shown(999) == "999")
+        #expect(shown(2026, in: "year") == "2026")
+        #expect(shown(12345, in: "order_id") == "12345")
     }
 
     @Test(arguments: WeekLayouts.all.indices)
