@@ -111,10 +111,12 @@ struct QueryResultToolTests {
     /// and the total were what got left out.
     @Test
     func aCrowdedResultKeepsItsNoteAndItsTotals() async throws {
-        let days = (14...20).map { #"{"date":"2026-12-\#($0)","total_ml":\#($0 * 100),"goal_ml":3000}"# }
+        let days = (14...20).map {
+            #"{"date":"2026-12-\#($0)","drinks":{"ml":{"sum":\#($0)}},"goal_ml":3000,"total_ml":\#($0 * 100)}"#
+        }
         let result = JSONValue.object([
             "asked_with": .object(["limit": .integer(10)]),
-            "computed": .string(String(repeating: "total_ml: total 11900. ", count: 20)),
+            "computed": .string("Worked out for you: total_ml: total 11900, average 1700."),
             "note": .string("The user asked about a month."),
             "text": .string("[\(days.joined(separator: ","))]"),
         ])
@@ -123,8 +125,10 @@ struct QueryResultToolTests {
         let shown = await policy.bound(text, toolName: "t", readerAvailable: false, queryAvailable: true)
         #expect(shown.contains("\nThe user asked about a month.\n"))
         #expect(shown.contains("- total_ml: total 11,900, average 1,700, 1,400 to 2,000"))
-        #expect(shown.contains("- goal_ml: always 3,000"))
-        #expect(!shown.contains("computed"))
+        let total = try #require(shown.range(of: "- total_ml"))
+        let inside = try #require(shown.range(of: "- drinks.ml.sum"))
+        #expect(total.lowerBound < inside.lowerBound)
+        #expect(shown.range(of: "- goal_ml").map { $0.lowerBound > inside.lowerBound } ?? true)
     }
 
     @Test
