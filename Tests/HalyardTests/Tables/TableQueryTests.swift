@@ -119,8 +119,8 @@ struct TableQueryFormTests {
     @Test
     func everyFigureIsGivenUnderItsName() throws {
         let answer = try Self.form().answer(columns: ["hydration.total_ml"], details: .init(numbers: [2100]))
-        #expect(answer.hasPrefix("Over all 7 rows (2026-12-14 to 2026-12-20).\nAverage hydration.total_ml: 2,100."))
-        #expect(answer.contains(" Sum of the 7 rows: 14,700. "))
+        #expect(answer.hasPrefix("Over all 7 rows (2026-12-14 to 2026-12-20).\nSum of the 7 rows: 14,700. "))
+        #expect(answer.contains(" Average hydration.total_ml: 2,100. "))
         #expect(answer.contains("Average hydration.total_ml: 2,100."))
         #expect(answer.contains("Highest hydration.total_ml: 2,850 (on "))
         #expect(answer.contains("Lowest hydration.total_ml: 1,200 (on "))
