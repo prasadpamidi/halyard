@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-26
+
 ### Fixed
 
 - Numbers from tool results are written with separators ("16,080") in what `query_result` answers and in the description of a large result. Given a weekly total of 16080, Apple's model told the user about 21,300. Years and ids stay as they are.
