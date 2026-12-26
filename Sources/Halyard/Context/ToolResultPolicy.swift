@@ -39,6 +39,9 @@ import Foundation
 /// range over and its newest rows, with a footer that says how to have
 /// an exact number worked out. Results that fit get that footer too: a
 /// small model can read a week of rows and still can't add them up.
+///
+/// A tool that has something to tell the model about its data puts it in
+/// a top-level `note` field, which the description opens with.
 public struct ToolResultPolicy: Sendable {
     // MARK: Lifecycle
 
@@ -496,14 +499,6 @@ enum ToolResultDigest {
     }
 
     private static func grouped(_ value: Int) -> String {
-        let digits = String(value)
-        var out = ""
-        for (index, character) in digits.enumerated() {
-            if index > 0, (digits.count - index).isMultiple(of: 3) {
-                out.append(",")
-            }
-            out.append(character)
-        }
-        return out
+        TableNumber.grouped(String(value))
     }
 }
