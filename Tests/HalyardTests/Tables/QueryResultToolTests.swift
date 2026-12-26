@@ -23,7 +23,7 @@ struct QueryResultToolTests {
 
         #expect(policy.tokenCounter.count(text: text) <= 500)
         #expect(text.contains("Table days: 200 rows, 2026-01-01 to 2026-07-19. Columns:"), "\(text)")
-        #expect(text.contains("- hydration.total_ml: total 219,900, average 1,099.5, 1,000 to 1,199"))
+        #expect(text.contains("- hydration.total_ml: 1,000 to 1,199, average 1,099.5, sum of the 200 rows 219,900"))
         #expect(text.contains("2026-07-19 | hydration.goal_ml 3,000 | hydration.total_ml 1,199"))
         #expect(!text.contains("Only the start is shown"))
 
@@ -101,7 +101,7 @@ struct QueryResultToolTests {
         let text = await policy.bound(Self.month(), toolName: "t", readerAvailable: false, queryAvailable: true)
         let short = try #require(ToolResultDigest.shrink(text, to: 200, tokenCounter: policy.tokenCounter))
         #expect(policy.tokenCounter.count(text: short) <= 210)
-        #expect(short.contains("- hydration.total_ml: total 219,900, average 1,099.5, 1,000 to 1,199"))
+        #expect(short.contains("- hydration.total_ml: 1,000 to 1,199, average 1,099.5, sum of the 200 rows 219,900"))
         #expect(ToolResultDigest.queryReference(in: short) == ToolResultDigest.queryReference(in: text))
         // Shortened again as the chat grows.
         #expect(ToolResultDigest.shrink(short, to: 150, tokenCounter: policy.tokenCounter) != nil)
@@ -124,7 +124,7 @@ struct QueryResultToolTests {
         let policy = ToolResultPolicy(maxTokens: 190, store: InMemoryToolResultStore())
         let shown = await policy.bound(text, toolName: "t", readerAvailable: false, queryAvailable: true)
         #expect(shown.contains("\nThe user asked about a month.\n"))
-        #expect(shown.contains("- total_ml: total 11,900, average 1,700, 1,400 to 2,000"))
+        #expect(shown.contains("- total_ml: 1,400 to 2,000, average 1,700, sum of the 7 rows 11,900"))
         let total = try #require(shown.range(of: "- total_ml"))
         let inside = try #require(shown.range(of: "- drinks.ml.sum"))
         #expect(total.lowerBound < inside.lowerBound)

@@ -10,7 +10,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Fixed
 
 - Numbers from tool results are written with separators ("16,080") in what `query_result` answers and in the description of a large result. Given a weekly total of 16080, Apple's model told the user about 21,300. Years and ids stay as they are.
-- A large result that is described instead of shown gives each number's total and average beside its range, and keeps a `note` that came with it. Columns that are the same in every row are the first to go. When an earlier result had taken most of the room, a week's total and "you have one day of what the user asked about" were what got left out.
+- A large result that is described instead of shown gives each number's average and sum beside its range, and keeps a `note` that came with it. Columns that are the same in every row are the first to go. When an earlier result had taken most of the room, a week's total and "you have one day of what the user asked about" were what got left out.
 
 ## [0.16.1] - 2026-12-25
 

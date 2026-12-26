@@ -110,7 +110,9 @@ extension ResultTable {
     }
 
     /// "- hydration.total_ml: 1,200 to 2,850", or with figures
-    /// "- hydration.total_ml: total 14,700, average 2,100, 1,200 to 2,850".
+    /// "- hydration.total_ml: 1,200 to 2,850, average 2,100, sum of the 7
+    /// rows 14,700". Called a total and put first, the sum of a month's
+    /// mood scores was given as the month's mood.
     func line(for column: Column, named name: String? = nil, withFigures: Bool = false) -> String {
         let values = self.rows.compactMap { $0[column.name] }
         let detail: String
@@ -122,7 +124,8 @@ extension ResultTable {
             let range = low == high ? "always \(column.shown(low))" : "\(column.shown(low)) to \(column.shown(high))"
             let total = numbers.reduce(0, +)
             detail = withFigures && low != high && self.truncatedFrom == nil && !TableNumber.isIdentifier(column.name)
-                ? "total \(column.shown(total)), average \(column.shown(total / Double(numbers.count))), \(range)"
+                ? "\(range), average \(column.shown(total / Double(numbers.count))), "
+                    + "sum of the \(numbers.count) rows \(column.shown(total))"
                 : range
         case .date:
             detail = "date"
