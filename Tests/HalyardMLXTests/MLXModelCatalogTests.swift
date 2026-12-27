@@ -54,6 +54,19 @@
                 )
                 XCTAssertNil(decoded.requiresOpenAIToolShapeOverride)
                 XCTAssertFalse(decoded.requiresOpenAIToolShape)
+                XCTAssertNil(decoded.sampling)
+                XCTAssertNil(decoded.turnsThinkingOff)
+            }
+
+            /// LFM3 writes tool calls as XML, unlike LFM2, so none of the
+            /// Halyard-side parsers may claim it.
+            func testLFM3UsesTheLibraryParserAndToolHistory() {
+                let entry = MLXModelCapabilities.lfm3Instruct1_7B4bit
+                XCTAssertEqual(MLXModelCatalog.entry(for: entry.id), entry)
+                XCTAssertFalse(entry.usesLFM2ToolFormat)
+                XCTAssertFalse(entry.usesQwenToolFormat)
+                XCTAssertNil(entry.toolCallFormat)
+                XCTAssertTrue(entry.requiresOpenAIToolShape)
             }
 
             // MARK: LFM2.5

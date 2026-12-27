@@ -62,6 +62,35 @@
         }
     }
 
+    // MARK: - MLXSampling
+
+    /// The sampling settings a model's author recommends. A field left
+    /// `nil` keeps `mlx-swift-lm`'s default.
+    public struct MLXSampling: Sendable, Hashable, Codable {
+        // MARK: Lifecycle
+
+        public init(
+            temperature: Double? = nil,
+            topP: Double? = nil,
+            topK: Int? = nil,
+            repetitionPenalty: Double? = nil
+        ) {
+            self.temperature = temperature
+            self.topP = topP
+            self.topK = topK
+            self.repetitionPenalty = repetitionPenalty
+        }
+
+        // MARK: Public
+
+        public let temperature: Double?
+        public let topP: Double?
+        public let topK: Int?
+        public let repetitionPenalty: Double?
+    }
+
+    // MARK: - MLXModelCapabilities
+
     public struct MLXModelCapabilities: Sendable, Hashable, Codable {
         // MARK: Lifecycle
 
@@ -78,7 +107,9 @@
             reliability: MLXModelReliability = .medium,
             recommendedRAMGigabytes: Int = 4,
             toolCallFormat: ToolCallFormat? = nil,
-            requiresOpenAIToolShapeOverride: Bool? = nil
+            requiresOpenAIToolShapeOverride: Bool? = nil,
+            sampling: MLXSampling? = nil,
+            turnsThinkingOff: Bool? = nil
         ) {
             self.id = id
             self.displayName = displayName
@@ -93,6 +124,8 @@
             self.recommendedRAMGigabytes = recommendedRAMGigabytes
             self.toolCallFormat = toolCallFormat
             self.requiresOpenAIToolShapeOverride = requiresOpenAIToolShapeOverride
+            self.sampling = sampling
+            self.turnsThinkingOff = turnsThinkingOff
         }
 
         // MARK: Public
@@ -190,6 +223,17 @@
         /// author's canonical template. Re-check when bumping a
         /// catalog entry to a freshly converted repo.
         public let requiresOpenAIToolShapeOverride: Bool?
+
+        /// The author's recommended sampling, used when the caller of
+        /// `MLXProvider` doesn't pass its own `GenerateParameters`.
+        public let sampling: MLXSampling?
+
+        /// `true` for a model that thinks before every reply unless its
+        /// chat template is told `enable_thinking: false`. The provider
+        /// then sends that, so a short reply isn't used up by thinking
+        /// nobody sees. Leave `nil` for models that never think, and for
+        /// ones whose thinking the app shows (`supportsReasoning`).
+        public let turnsThinkingOff: Bool?
 
         /// `true` for models in the Gemma 4 family. Their chat
         /// template emits a tool-call format

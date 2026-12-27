@@ -31,18 +31,20 @@
     public struct MLXProvider: LLMProvider {
         // MARK: Lifecycle
 
+        /// - Parameter generationParameters: Used as given. Leave it out
+        ///   for the model's recommended sampling.
         public init(
             capabilities: MLXModelCapabilities,
             store: MLXModelStore,
             defaultInstructions: String? = nil,
-            generationParameters: GenerateParameters = GenerateParameters(),
+            generationParameters: GenerateParameters? = nil,
             reusesPromptPrefix: Bool = true
         ) {
             self.prefixCache = reusesPromptPrefix ? MLXPrefixCache() : nil
             self.modelCapabilities = capabilities
             self.store = store
             self.defaultInstructions = defaultInstructions
-            self.generationParameters = generationParameters
+            self.generationParameters = generationParameters ?? Self.parameters(for: capabilities)
             self.capabilities = ProviderCapabilities(
                 modelIdentifier: capabilities.id,
                 supportsStreaming: true,
@@ -96,6 +98,32 @@
         }
 
         // MARK: Internal
+
+        /// `mlx-swift-lm`'s defaults with the model's recommended sampling.
+        static func parameters(for capabilities: MLXModelCapabilities) -> GenerateParameters {
+            var parameters = GenerateParameters()
+            guard let sampling = capabilities.sampling else {
+                return parameters
+            }
+            if let temperature = sampling.temperature {
+                parameters.temperature = Float(temperature)
+            }
+            if let topP = sampling.topP {
+                parameters.topP = Float(topP)
+            }
+            if let topK = sampling.topK {
+                parameters.topK = topK
+            }
+            if let repetitionPenalty = sampling.repetitionPenalty {
+                parameters.repetitionPenalty = Float(repetitionPenalty)
+            }
+            return parameters
+        }
+
+        /// What the chat template is told besides the messages and tools.
+        static func templateContext(for capabilities: MLXModelCapabilities) -> [String: any Sendable]? {
+            capabilities.turnsThinkingOff == true ? ["enable_thinking": false] : nil
+        }
 
         /// The request's options win over the provider's defaults: an
         /// agent's `maxTokens` (or temperature, topP) reaches the model.
@@ -527,11 +555,12 @@
                 toolCallFormat: self.modelCapabilities.toolCallFormat
             )
             let toolsForModel = self.modelCapabilities.supportsTools ? toolDefinitions : []
-            let userInput = try self.userInput(
+            var userInput = try self.userInput(
                 from: messages,
                 defaultInstructions: self.defaultInstructions,
                 toolDefinitions: toolsForModel
             )
+            userInput.additionalContext = Self.templateContext(for: self.modelCapabilities)
             let lmInput = try await container.prepare(input: userInput)
             // What the model actually reads, after the chat template.
             //

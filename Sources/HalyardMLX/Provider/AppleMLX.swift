@@ -98,7 +98,7 @@
                 defaultInstructions: String? = nil,
                 engine: MLXEngine = .automatic,
                 typedTools: [FoundationModelsToolFactory],
-                generationParameters: GenerateParameters = GenerateParameters()
+                generationParameters: GenerateParameters? = nil
             ) -> any LLMProvider {
                 let chosen = self.resolve(engine, entry: entry, hasTypedTools: !typedTools.isEmpty)
                 if chosen == .apple, #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) {

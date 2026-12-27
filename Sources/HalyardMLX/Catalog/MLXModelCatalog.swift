@@ -21,6 +21,7 @@
             .qwen25Instruct1_5B4bit,
             .lfm25Instruct1_2B4bit,
             .lfm25Thinking1_2B4bit,
+            .lfm3Instruct1_7B4bit,
             .gemma2Instruct4bit,
             .lfm25VL1_6B4bit,
             .llama32Instruct4bit,
@@ -316,6 +317,31 @@
             supportsReasoning: true,
             reliability: .low,
             recommendedRAMGigabytes: 3
+        )
+
+        /// Liquid AI LFM3 1.7B, 4-bit quantization. Text only.
+        ///
+        /// Its tool calls are XML (`<function=name><parameter=key>`),
+        /// which `mlx-swift-lm` recognises from the model type, so
+        /// `toolCallFormat` stays `nil` and no Halyard parser applies. It
+        /// thinks before every reply unless told not to.
+        ///
+        /// Loading it needs `swift-transformers` 1.4.0 or later. The LFM
+        /// Open License allows commercial use only below $10M of yearly
+        /// revenue.
+        public static let lfm3Instruct1_7B4bit = MLXModelCapabilities(
+            id: "LiquidAI/LFM3-1.7B-MLX-4bit",
+            displayName: "LFM3 1.7B (4-bit)",
+            family: "lfm3",
+            approximateDiskBytes: 991_000_000,
+            contextWindow: 262_144,
+            supportsTools: true,
+            reliability: .medium,
+            // Not measured on a phone yet.
+            recommendedRAMGigabytes: 6,
+            requiresOpenAIToolShapeOverride: true,
+            sampling: MLXSampling(temperature: 0.1, topK: 50, repetitionPenalty: 1.1),
+            turnsThinkingOff: true
         )
 
         /// Liquid AI LFM2.5 VL 1.6B, 4-bit quantization. The
