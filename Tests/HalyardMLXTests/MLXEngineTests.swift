@@ -54,6 +54,26 @@
                 XCTAssertEqual(applied.topP, 0.9, accuracy: 0.0001)
             }
 
+            func testRecommendedSamplingAndTemplateSwitchComeFromTheModel() throws {
+                let lfm3 = MLXModelCapabilities.lfm3Instruct1_7B4bit
+                let parameters = MLXProvider.parameters(for: lfm3)
+                XCTAssertEqual(parameters.temperature, 0.1, accuracy: 0.0001)
+                XCTAssertEqual(parameters.topK, 50)
+                XCTAssertEqual(try XCTUnwrap(parameters.repetitionPenalty), 1.1, accuracy: 0.0001)
+                XCTAssertEqual(MLXProvider.templateContext(for: lfm3)?["enable_thinking"] as? Bool, false)
+            }
+
+            func testModelsWithoutSettingsKeepTheLibraryDefaults() {
+                let untouched = GenerateParameters()
+                for entry in MLXModelCatalog.defaults where entry.sampling == nil {
+                    let parameters = MLXProvider.parameters(for: entry)
+                    XCTAssertEqual(parameters.temperature, untouched.temperature, entry.id)
+                    XCTAssertEqual(parameters.topK, untouched.topK, entry.id)
+                    XCTAssertEqual(parameters.repetitionPenalty, untouched.repetitionPenalty, entry.id)
+                    XCTAssertNil(MLXProvider.templateContext(for: entry), entry.id)
+                }
+            }
+
             func testUnsetOptionsKeepProviderDefaults() {
                 let base = GenerateParameters(maxTokens: 2048, temperature: 0.6)
                 let applied = MLXProvider.parameters(base, applying: Halyard.GenerationOptions())

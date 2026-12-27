@@ -7,8 +7,14 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Added
+
+- LFM3 1.7B in the MLX catalog. It needs `swift-transformers` 1.4.0 or later.
+- `MLXModelCapabilities` has `sampling`, the settings a model's author recommends, and `turnsThinkingOff`, for a model that otherwise thinks before every reply. `MLXProvider` uses `sampling` unless it is given `generationParameters`, which are now optional.
+
 ### Fixed
 
+- MLX models get everything a tool's schema says. The descriptions of number, yes/no and list fields were left out, and an object that takes any field was shown as one that takes none.
 - `query_result` finds a month's row in data with one row per month. Asked "What was August?", it answered "There is no row for 2026-08-01", totals over a month or since a month left rows out, and "the last 3 months" was refused.
 
 ## [0.16.2] - 2026-12-26

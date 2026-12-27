@@ -104,7 +104,7 @@
         /// the shared store.
         public func makeProvider(
             defaultInstructions: String? = nil,
-            generationParameters: GenerateParameters = GenerateParameters()
+            generationParameters: GenerateParameters? = nil
         ) -> MLXProvider? {
             guard let capabilities = self.activeCapabilities else {
                 return nil
