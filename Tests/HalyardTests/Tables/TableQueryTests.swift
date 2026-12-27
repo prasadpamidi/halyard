@@ -55,6 +55,38 @@ struct TableQueryTests {
         }
     }
 
+    /// "What was August?" was answered with "There is no row for
+    /// 2026-08-01".
+    @Test
+    func rowsForMonthsAnswerQuestionsAboutMonths() throws {
+        let tables = try #require(ResultTables(text: """
+        {"months":[{"month":"2026-07","revenue":18200},{"month":"2026-08","revenue":19750},
+                   {"month":"2026-09","revenue":17900},{"month":"2026-10","revenue":21300}]}
+        """)).tables
+        for date in ["2026-08-01", "2026-08-15", "2026-08"] {
+            let answer = try TableQuery(column: "revenue", operation: .valueOnDate, date: date).answer(from: tables)
+            #expect(answer.value == 19750)
+            #expect(answer.text == "revenue in 2026-08: 19,750.")
+        }
+        let none = try TableQuery(column: "revenue", operation: .valueOnDate, date: "2026-03-01").answer(from: tables)
+        #expect(none.value == nil && none.text.hasPrefix("There is no row for 2026-03-01."))
+
+        func total(from first: String, to last: String) throws -> Double? {
+            try TableQuery(column: "revenue", operation: .total, span: .init(first: first, last: last))
+                .answer(from: tables).value
+        }
+        #expect(try total(from: "2026-08-01", to: "2026-08-31") == 19750)
+        #expect(try total(from: "2026-08-01", to: "2026-09-30") == 37650)
+
+        func newest(_ count: Int, _ unit: TableQuery.Period.Unit) throws -> Double? {
+            try TableQuery(column: "revenue", operation: .total, period: .init(count: count, unit: unit))
+                .answer(from: tables).value
+        }
+        #expect(try newest(2, .months) == 39200)
+        #expect(try newest(12, .months) == 77150)
+        #expect(throws: TableQueryError.self) { try newest(7, .days) }
+    }
+
     @Test
     func aPeriodCountsDaysBackFromTheNewestRow() throws {
         let tables = try Self.tables()

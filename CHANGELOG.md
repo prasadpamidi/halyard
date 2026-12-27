@@ -7,6 +7,10 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- `query_result` finds a month's row in data with one row per month. Asked "What was August?", it answered "There is no row for 2026-08-01", totals over a month or since a month left rows out, and "the last 3 months" was refused.
+
 ## [0.16.2] - 2026-12-26
 
 ### Fixed
