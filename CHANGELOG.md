@@ -15,6 +15,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Fixed
 
 - MLX models get everything a tool's schema says. The descriptions of number, yes/no and list fields were left out, and an object that takes any field was shown as one that takes none.
+- MLX models that write tool calls as XML, such as LFM3, get their arguments through with the types the tool declares. A number arrived as text and an object as a JSON string.
 - `query_result` finds a month's row in data with one row per month. Asked "What was August?", it answered "There is no row for 2026-08-01", totals over a month or since a month left rows out, and "the last 3 months" was refused.
 
 ## [0.16.2] - 2026-12-26
