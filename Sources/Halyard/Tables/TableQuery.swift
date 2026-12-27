@@ -155,13 +155,14 @@ public struct TableQuery: Sendable, Equatable, Codable {
                 throw TableQueryError.noDays(table.name)
             }
             rows = rows.filter { row in
-                table.day(of: row, timeZone: timeZone).map { $0 >= span.first && $0 <= span.last } ?? false
+                table.day(of: row, timeZone: timeZone).map(TableDay.firstDay)
+                    .map { $0 >= span.first && $0 <= span.last } ?? false
             }
             scope = Self.scope(from: span.first, to: span.last, of: rows, in: table, timeZone: timeZone)
         }
         if let period = self.period, period.days > 0 {
-            guard let newest = rows.compactMap({ table.day(of: $0, timeZone: timeZone) }).max(), newest.count == 10,
-                  let first = TableDay.adding(1 - period.days, to: newest) else {
+            guard let newest = rows.compactMap({ table.day(of: $0, timeZone: timeZone) }).max(),
+                  let first = Self.start(of: period, endingWith: newest) else {
                 throw TableQueryError.noDays(table.name)
             }
             rows = rows.filter { table.day(of: $0, timeZone: timeZone).map { $0 >= first } ?? false }
@@ -194,6 +195,15 @@ public struct TableQuery: Sendable, Equatable, Codable {
 
     // MARK: Private
 
+    /// The first day of `period`, or its first month when the rows are for
+    /// months. Those can't say anything about days or weeks.
+    private static func start(of period: Period, endingWith newest: String) -> String? {
+        guard TableDay.isMonth(newest) else {
+            return TableDay.adding(1 - period.days, to: newest)
+        }
+        return period.unit == .months ? TableDay.month(1 - min(period.count, 1200), from: newest) : nil
+    }
+
     /// Says so when the rows cover less than was asked for: a month of
     /// moods that were all from one day was passed on as the month's.
     private static func scope(
@@ -223,23 +233,31 @@ public struct TableQuery: Sendable, Equatable, Codable {
         guard table.dateColumn != nil else {
             throw TableQueryError.noDays(table.name)
         }
-        let day = String(date.prefix(10))
-        let found = table.rows.filter { table.day(of: $0, timeZone: timeZone) == day }
+        var day = String(date.prefix(10))
+        var found = table.rows.filter { table.day(of: $0, timeZone: timeZone) == day }
+        // Rows that are for a month have no days. The answer names the
+        // month, so it doesn't pass for the day's.
+        let month = String(day.prefix(7))
+        if found.isEmpty, day != month {
+            found = table.rows.filter { table.day(of: $0, timeZone: timeZone) == month }
+            day = found.isEmpty ? day : month
+        }
         let span = table.span(of: table.rows, timeZone: timeZone) ?? "no dates"
         guard !found.isEmpty else {
             return TableAnswer(text: "There is no row for \(day). The data covers \(span).", value: nil)
         }
+        let when = "\(TableDay.isMonth(day) ? "in" : "on") \(day)"
         let values = found.compactMap { $0[column.name] }
         guard !values.isEmpty else {
-            return TableAnswer(text: "No \(column.name) was recorded on \(day).", value: nil)
+            return TableAnswer(text: "No \(column.name) was recorded \(when).", value: nil)
         }
         let numbers = values.compactMap(\.numberValue)
         guard values.count > 1 else {
             let shown = numbers.first.map { column.shown($0) } ?? ResultTable.text(values[0])
-            return TableAnswer(text: "\(column.name) on \(day): \(shown).", value: numbers.first)
+            return TableAnswer(text: "\(column.name) \(when): \(shown).", value: numbers.first)
         }
         let listed = values.prefix(12).map { $0.numberValue.map { column.shown($0) } ?? ResultTable.text($0) }
-        var text = "\(column.name) on \(day), \(values.count) entries: \(listed.joined(separator: "; "))"
+        var text = "\(column.name) \(when), \(values.count) entries: \(listed.joined(separator: "; "))"
         text += values.count > 12 ? " and \(values.count - 12) more." : "."
         guard column.kind == .number else {
             return TableAnswer(text: text, value: nil)

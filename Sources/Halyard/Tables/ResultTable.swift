@@ -138,6 +138,25 @@ enum TableDay {
         self.number(of: day).map { self.text(of: $0 + count) }
     }
 
+    static func isMonth(_ day: String) -> Bool {
+        day.count == 7
+    }
+
+    /// The day itself, or the first of a month, to compare the two.
+    static func firstDay(of day: String) -> String {
+        self.isMonth(day) ? day + "-01" : day
+    }
+
+    /// The month `count` months after `month` (`2026-12`).
+    static func month(_ count: Int, from month: String) -> String? {
+        let parts = month.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else {
+            return nil
+        }
+        let number = parts[0] * 12 + parts[1] - 1 + count
+        return number < 0 ? nil : "\(Self.padded(number / 12, 4))-\(Self.padded(number % 12 + 1, 2))"
+    }
+
     /// Days since 1970-01-01, by the usual count of civil days.
     static func number(of day: String) -> Int? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
