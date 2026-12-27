@@ -73,68 +73,78 @@
 
         /// Render Halyard's `JSONSchema` for the tool's `Input` into the
         /// `[String: Any]` dictionary an OpenAI-style tool schema
-        /// expects. Only the cases we actually emit at the top level
-        /// are translated; complex unions fall back to the canonical
-        /// JSON encoding.
+        /// expects.
         private static func parametersDictionary(from schema: JSONSchema) -> [String: any Sendable] {
-            switch schema {
-            case let .object(properties, required, description, _):
-                var props: [String: any Sendable] = [:]
-                for (key, value) in properties {
-                    props[key] = Self.schemaDictionary(from: value)
-                }
-                var result: [String: any Sendable] = [
-                    "type": "object",
-                    "properties": props,
-                    "required": required,
-                ]
-                if let description {
-                    result["description"] = description
-                }
-                return result
-            default:
+            guard case let .object(properties, required, description, _) = schema else {
                 return self.schemaDictionary(from: schema)
             }
+            return self.objectDictionary(properties: properties, required: required, description: description)
         }
 
+        /// Everything the schema says reaches the model. Without the
+        /// descriptions, and with a free-form object shown as one that has
+        /// no fields, LFM3 1.7B stopped calling a tool it needed.
         private static func schemaDictionary(from schema: JSONSchema) -> [String: any Sendable] {
             switch schema {
             case let .string(description, enumValues):
-                var dict: [String: any Sendable] = ["type": "string"]
-                if let description {
-                    dict["description"] = description
-                }
+                var dict = Self.typed("string", description)
                 if let enumValues {
                     dict["enum"] = enumValues
                 }
                 return dict
-            case .number:
-                return ["type": "number"]
-            case .integer:
-                return ["type": "integer"]
-            case .boolean:
-                return ["type": "boolean"]
-            case let .array(items, _):
-                return ["type": "array", "items": Self.schemaDictionary(from: items)]
-            case let .object(properties, required, description, _):
-                var props: [String: any Sendable] = [:]
-                for (key, value) in properties {
-                    props[key] = Self.schemaDictionary(from: value)
-                }
-                var dict: [String: any Sendable] = [
-                    "type": "object",
-                    "properties": props,
-                    "required": required,
-                ]
-                if let description {
-                    dict["description"] = description
-                }
+            case let .number(description):
+                return Self.typed("number", description)
+            case let .integer(description):
+                return Self.typed("integer", description)
+            case let .boolean(description):
+                return Self.typed("boolean", description)
+            case let .array(items, description):
+                var dict = Self.typed("array", description)
+                dict["items"] = Self.schemaDictionary(from: items)
                 return dict
+            case let .object(properties, _, description, true) where properties.isEmpty:
+                var dict = Self.typed("object", description)
+                dict["additionalProperties"] = true
+                return dict
+            case let .object(properties, required, description, _):
+                return Self.objectDictionary(properties: properties, required: required, description: description)
             case .null:
-                return ["type": "null"]
-            case let .oneOf(schemas), let .anyOf(schemas), let .allOf(schemas):
-                return ["type": "object", "anyOf": schemas.map(Self.schemaDictionary(from:))]
+                return self.typed("null", nil)
+            case let .oneOf(schemas), let .anyOf(schemas):
+                // "or null" only says the field can be left out.
+                let choices = schemas.filter { $0 != .null }.map(Self.schemaDictionary(from:))
+                guard choices.count != 1 else {
+                    return choices[0]
+                }
+                return Self.union(choices)
+            case let .allOf(schemas):
+                return Self.union(schemas.map(Self.schemaDictionary(from:)))
             }
+        }
+
+        private static func typed(_ type: String, _ description: String?) -> [String: any Sendable] {
+            var dict: [String: any Sendable] = ["type": type]
+            if let description {
+                dict["description"] = description
+            }
+            return dict
+        }
+
+        private static func objectDictionary(
+            properties: [String: JSONSchema],
+            required: [String],
+            description: String?
+        ) -> [String: any Sendable] {
+            var dict = Self.typed("object", description)
+            dict["properties"] = properties.mapValues { Self.schemaDictionary(from: $0) as any Sendable }
+            dict["required"] = required
+            return dict
+        }
+
+        /// Chat templates read `type` without checking that it is there.
+        private static func union(_ choices: [[String: any Sendable]]) -> [String: any Sendable] {
+            let type: any Sendable = choices.first?["type"] ?? "object"
+            return ["type": type, "anyOf": choices]
         }
 
         private static func halyardJSONValue(from value: MLXLMCommon.JSONValue) -> Halyard.JSONValue {
