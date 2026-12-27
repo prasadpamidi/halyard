@@ -312,5 +312,16 @@
                 || self.usesLlama3ToolFormat
                 || self.family == "qwen3.5-vl"
         }
+
+        // MARK: Internal
+
+        /// Halyard reads this family's tool calls out of the text itself,
+        /// so `MLXProvider` leaves them alone in mlx-swift-lm.
+        var hasHalyardToolParser: Bool {
+            self.usesGemma4ToolFormat
+                || self.usesLlama3ToolFormat
+                || self.usesQwenToolFormat
+                || self.usesLFM2ToolFormat
+        }
     }
 #endif

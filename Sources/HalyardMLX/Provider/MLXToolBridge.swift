@@ -53,6 +53,16 @@
             )
         }
 
+        /// The call a model made to a tool it wasn't offered. `nil` for
+        /// output that isn't a readable call. The arguments are left out:
+        /// there is no tool to read them.
+        static func halyardToolCall(from rejection: RejectedToolCall) -> Halyard.ToolCall? {
+            guard rejection.reason == .undeclaredTool, let name = rejection.toolName else {
+                return nil
+            }
+            return Halyard.ToolCall(id: UUID().uuidString, name: name, arguments: .object([:]))
+        }
+
         // MARK: Private
 
         /// One `ToolSpec` for one Halyard tool. Shape matches the OpenAI

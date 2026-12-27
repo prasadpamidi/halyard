@@ -39,6 +39,47 @@
             XCTAssertEqual((fields["when"]?["anyOf"] as? [[String: any Sendable]])?.count, 2)
         }
 
+        func testACallToAToolThatWasNotOfferedStillReachesTheAgent() {
+            let unknown = RejectedToolCall(
+                reason: .undeclaredTool,
+                format: .json,
+                toolName: "send_mail",
+                rawText: ""
+            )
+            XCTAssertEqual(MLXToolBridge.halyardToolCall(from: unknown)?.name, "send_mail")
+            let garbled = RejectedToolCall(reason: .malformedSyntax, format: .json, rawText: "{")
+            XCTAssertNil(MLXToolBridge.halyardToolCall(from: garbled))
+        }
+
+        func testArgumentsGetTheTypesTheToolDeclares() throws {
+            let definition = ToolDefinition(
+                name: "delete_task",
+                description: "Deletes it.",
+                inputSchema: .object(properties: [
+                    "id": .integer(),
+                    "title": .string(),
+                    "args": .object(properties: [:], additionalProperties: true),
+                ]),
+                outputSchema: nil
+            )
+            let processor = ToolCallProcessor(
+                format: .xmlFunction,
+                tools: MLXToolBridge.toolSpecs(fromDefinitions: [definition])
+            )
+            _ = processor.processChunk(
+                "<tool_call><function=delete_task><parameter=id>2</parameter>"
+                    + "<parameter=title>42</parameter>"
+                    + "<parameter=args>{\"days\": 7}</parameter></function></tool_call>"
+            )
+            processor.processEOS()
+            let call = try XCTUnwrap(processor.toolCalls.first)
+            XCTAssertEqual(MLXToolBridge.halyardToolCall(from: call).arguments, .object([
+                "id": .integer(2),
+                "title": .string("42"),
+                "args": .object(["days": .integer(7)]),
+            ]))
+        }
+
         // MARK: Private
 
         private static func fields(_ properties: [String: JSONSchema]) throws -> [String: [String: any Sendable]] {

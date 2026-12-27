@@ -582,10 +582,16 @@
                 promptTokens=\(lmInput.text.tokens.size, privacy: .public)
                 """
             )
+            // Without the tools, a model that writes calls as XML gets every
+            // argument back as text: "2" for 2, and an object as its JSON.
+            let toolSpecs = self.modelCapabilities.hasHalyardToolParser
+                ? nil
+                : MLXToolBridge.toolSpecs(fromDefinitions: toolsForModel)
             guard let prefixCache = self.prefixCache, self.modelCapabilities.kind == .textOnly else {
                 let generation = try await container.generate(
                     input: lmInput,
-                    parameters: parameters
+                    parameters: parameters,
+                    tools: toolSpecs
                 )
                 try await self.consume(
                     generation: generation,
@@ -601,7 +607,8 @@
                     input: checkout?.input ?? lmInput,
                     cache: checkout?.cache,
                     parameters: parameters,
-                    context: context
+                    context: context,
+                    tools: toolSpecs
                 )
                 return (stream, checkout.map(SendableCheckout.init))
             }
@@ -779,17 +786,25 @@
                 pendingToolCalls.append(halyardCall)
                 continuation.yield(.toolCallStart(halyardCall))
                 continuation.yield(.toolCallEnd(id: halyardCall.id))
+            case let .rejectedToolCall(rejection):
+                // A call to a tool that wasn't offered still goes to the
+                // agent, which tells the model there is no such tool.
+                // Dropped here, the turn would end without a reply.
+                guard let halyardCall = MLXToolBridge.halyardToolCall(from: rejection) else {
+                    break
+                }
+                pendingToolCalls.append(halyardCall)
+                continuation.yield(.toolCallStart(halyardCall))
+                continuation.yield(.toolCallEnd(id: halyardCall.id))
             case let .info(info):
                 continuation.yield(.usage(TokenUsage(
                     inputTokens: info.promptTokenCount,
                     outputTokens: info.generationTokenCount
                 )))
             default:
-                // mlx-swift-lm 3.33 added `.reasoning`, `.rejectedToolCall`
-                // and `.steering`. Halyard has no provider event for reasoning
-                // yet, and the library's own guidance is to record `.chunk`
-                // alone as the reply, so these are dropped. `default` (not
-                // the named cases) keeps this compiling on older 3.x too.
+                // `.reasoning` and `.steering`. Halyard has no provider event
+                // for reasoning yet, and the library's own guidance is to
+                // record `.chunk` alone as the reply, so these are dropped.
                 break
             }
         }
