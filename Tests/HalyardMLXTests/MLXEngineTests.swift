@@ -55,12 +55,21 @@
             }
 
             func testRecommendedSamplingAndTemplateSwitchComeFromTheModel() throws {
-                let lfm3 = MLXModelCapabilities.lfm3Instruct1_7B4bit
-                let parameters = MLXProvider.parameters(for: lfm3)
+                let model = MLXModelCapabilities(
+                    id: "example/model",
+                    displayName: "Example",
+                    family: "example",
+                    approximateDiskBytes: 1,
+                    contextWindow: 4096,
+                    supportsTools: true,
+                    sampling: MLXSampling(temperature: 0.1, topK: 50, repetitionPenalty: 1.1),
+                    turnsThinkingOff: true
+                )
+                let parameters = MLXProvider.parameters(for: model)
                 XCTAssertEqual(parameters.temperature, 0.1, accuracy: 0.0001)
                 XCTAssertEqual(parameters.topK, 50)
                 XCTAssertEqual(try XCTUnwrap(parameters.repetitionPenalty), 1.1, accuracy: 0.0001)
-                XCTAssertEqual(MLXProvider.templateContext(for: lfm3)?["enable_thinking"] as? Bool, false)
+                XCTAssertEqual(MLXProvider.templateContext(for: model)?["enable_thinking"] as? Bool, false)
             }
 
             func testModelsWithoutSettingsKeepTheLibraryDefaults() {
