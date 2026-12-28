@@ -157,13 +157,13 @@ public struct LexicalToolSelector: ToolSelector {
         // is precisely the case IDF handles well. The words that
         // needed this list at all were the rare ones IDF *mis*-scores,
         // and those are uninflected.
-        let queryTerms = Set(Self.tokenize(query, removing: self.stopWords))
+        let queryTerms = self.terms(in: query, removing: self.stopWords)
         guard !queryTerms.isEmpty else {
             return []
         }
 
         // Document frequency across the tool corpus, for IDF.
-        let documents = tools.map { Set(Self.tokenize(Self.searchableText(for: $0))) }
+        let documents = tools.map { self.terms(in: Self.searchableText(for: $0)) }
         var documentFrequency: [String: Int] = [:]
         for document in documents {
             for term in document {
@@ -316,5 +316,18 @@ public struct LexicalToolSelector: ToolSelector {
             return []
         }
         return Array(properties.keys)
+    }
+
+    /// The words in `text`, with a hyphenated word made only of stop words
+    /// kept whole. "To" and "do" say nothing, but "to-do" is a subject:
+    /// "put that on my to-do list" was left with "put" and "list", and
+    /// `http_request` ("PUT") was offered in place of `add_task`.
+    private func terms(in text: String, removing removed: Set<String> = []) -> Set<String> {
+        let compounds = text.lowercased()
+            .split { !$0.isLetter && !$0.isNumber && $0 != "-" }
+            .map { $0.split(separator: "-").map(String.init) }
+            .filter { $0.count > 1 && $0.allSatisfy(self.stopWords.contains) }
+            .map { $0.joined() }
+        return Set(Self.tokenize(text, removing: removed) + compounds)
     }
 }
