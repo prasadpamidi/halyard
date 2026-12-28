@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-28
+
 ### Added
 
 - `MLXModelCapabilities` has `sampling`, the settings a model's author recommends, and `turnsThinkingOff`, for a model that otherwise thinks before every reply. `MLXProvider` uses `sampling` unless it is given `generationParameters`, which are now optional.
