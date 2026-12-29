@@ -9,6 +9,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Added
 
+- `OpenAIChatProvider` in WorkflowKit: chat with tools over any server that speaks OpenAI's `/chat/completions`. The model names a tool; the agent runs it on the device, behind the same approvals and limits as with an on-device model, and sends back what it returned.
 - `CorrectableToolError`: a tool's error that says what the model should do next, such as look an id up and call again. The model reads that in place of `ToolFailure.guidance`, which says not to call other tools, and the turn goes on. Once per attempt.
 
 ## [0.16.3] - 2026-12-28
