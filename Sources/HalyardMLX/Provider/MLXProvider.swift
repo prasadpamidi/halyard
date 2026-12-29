@@ -587,12 +587,31 @@
             let toolSpecs = self.modelCapabilities.hasHalyardToolParser
                 ? nil
                 : MLXToolBridge.toolSpecs(fromDefinitions: toolsForModel)
+            let names = toolsForModel.map(\.name)
+            let opening = self.modelCapabilities.toolCallOpening
             guard let prefixCache = self.prefixCache, self.modelCapabilities.kind == .textOnly else {
-                let generation = try await container.generate(
-                    input: lmInput,
-                    parameters: parameters,
-                    tools: toolSpecs
-                )
+                let generation: AsyncStream<Generation> =
+                    if names.isEmpty || opening == nil || lmInput.image != nil {
+                        // Loads a vision model's image part when it is needed,
+                        // which only the container can do. It takes no
+                        // components, so a prompt with an image goes without the
+                        // limit on tool names.
+                        try await container.generate(
+                            input: lmInput,
+                            parameters: parameters,
+                            tools: toolSpecs
+                        )
+                    } else {
+                        try await container.perform(nonSendable: lmInput) { context, lmInput in
+                            try MLXLMCommon.generate(
+                                input: lmInput,
+                                parameters: parameters,
+                                context: context,
+                                components: .offering(tools: names, opening: opening, tokenizer: context.tokenizer),
+                                tools: toolSpecs
+                            )
+                        }
+                    }
                 try await self.consume(
                     generation: generation,
                     continuation: continuation,
@@ -608,6 +627,7 @@
                     cache: checkout?.cache,
                     parameters: parameters,
                     context: context,
+                    components: .offering(tools: names, opening: opening, tokenizer: context.tokenizer),
                     tools: toolSpecs
                 )
                 return (stream, checkout.map(SendableCheckout.init))

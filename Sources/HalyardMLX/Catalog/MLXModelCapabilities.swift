@@ -323,5 +323,14 @@
                 || self.usesQwenToolFormat
                 || self.usesLFM2ToolFormat
         }
+
+        /// How this family starts a tool call, for limiting the names it
+        /// can write. `nil` where that isn't done.
+        var toolCallOpening: ToolCallOpening? {
+            if self.usesGemma4ToolFormat {
+                return .gemma4
+            }
+            return self.usesLFM2ToolFormat ? .lfm2 : nil
+        }
     }
 #endif
