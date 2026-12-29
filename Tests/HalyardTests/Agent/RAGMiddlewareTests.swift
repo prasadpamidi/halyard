@@ -33,6 +33,83 @@ final class RAGMiddlewareTests: XCTestCase {
         )
     }
 
+    /// A store that can't be reached must not cost the user their answer.
+    func testAStoreThatFailsLeavesTheMessageAsItWas() async throws {
+        let failures = Failures()
+        let middleware = RAGMiddleware(
+            memoryStore: ScriptedStore { throw URLError(.notConnectedToInternet) },
+            namespace: ["t"],
+            onRecallFailure: { failures.add($0) }
+        )
+        let state = AgentState(threadId: "t", messages: [.user("what units do I prefer?")])
+
+        let after = try await middleware.beforeStep(state)
+
+        XCTAssertEqual(after.messages, state.messages)
+        XCTAssertEqual((failures.all.first as? URLError)?.code, .notConnectedToInternet)
+    }
+
+    /// The store here ignores cancellation, as a stuck request can.
+    func testASlowStoreIsLeftBehind() async throws {
+        let failures = Failures()
+        let middleware = RAGMiddleware(
+            memoryStore: ScriptedStore {
+                await Task.detached { try? await Task.sleep(for: .seconds(5)) }.value
+                return []
+            },
+            namespace: ["t"],
+            recallTimeout: .milliseconds(50),
+            onRecallFailure: { failures.add($0) }
+        )
+        let state = AgentState(threadId: "t", messages: [.user("what units do I prefer?")])
+        let started = ContinuousClock.now
+
+        let after = try await middleware.beforeStep(state)
+
+        XCTAssertLessThan(started.duration(to: .now), .seconds(3))
+        XCTAssertEqual(after.messages, state.messages)
+        guard case .timeout? = failures.all.first as? AgentError else {
+            return XCTFail("expected a timeout, got \(failures.all)")
+        }
+    }
+
+    func testAStoreWithinItsTimeIsUsed() async throws {
+        let memory = self.makeMemoryStore()
+        try await memory.remember(MemoryItem(content: "user prefers metric units"), namespace: ["t"])
+        let middleware = RAGMiddleware(memoryStore: memory, namespace: ["t"], recallTimeout: .seconds(10))
+
+        let after = try await middleware.beforeStep(
+            AgentState(threadId: "t", messages: [.user("what units do I prefer?")])
+        )
+
+        XCTAssertEqual(after.messages.count, 2)
+    }
+
+    /// Stopping the run is not a failure of the store.
+    func testStoppingTheRunStillStopsIt() async throws {
+        let failures = Failures()
+        let middleware = RAGMiddleware(
+            memoryStore: ScriptedStore {
+                try await Task.sleep(for: .seconds(5))
+                return []
+            },
+            namespace: ["t"],
+            onRecallFailure: { failures.add($0) }
+        )
+        let run = Task {
+            try await middleware.beforeStep(AgentState(threadId: "t", messages: [.user("what units?")]))
+        }
+        run.cancel()
+
+        do {
+            _ = try await run.value
+            XCTFail("expected the run to stop")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertTrue(failures.all.isEmpty)
+    }
+
     func testOnRecallFiresWithMatchedItems() async throws {
         let memory = self.makeMemoryStore()
         try await memory.remember(
@@ -240,5 +317,42 @@ final class RecallRelevanceTests: XCTestCase {
         )
         try await store.remember(MemoryItem(content: "user lives in Berlin"), namespace: ["t"])
         return store
+    }
+}
+
+/// A memory store whose recall does what the test says.
+private struct ScriptedStore: MemoryStore {
+    let onRecall: @Sendable () async throws -> [MemoryMatch]
+
+    init(onRecall: @escaping @Sendable () async throws -> [MemoryMatch]) {
+        self.onRecall = onRecall
+    }
+
+    func remember(_ item: MemoryItem, namespace _: [String]) async throws -> MemoryRef {
+        throw URLError(.unsupportedURL)
+    }
+
+    func recall(query _: String, namespace _: [String], topK _: Int, filter _: VectorFilter?) async throws
+        -> [MemoryMatch] {
+        try await self.onRecall()
+    }
+
+    func forget(id _: String, namespace _: [String]) async throws {}
+
+    func list(namespace _: [String], limit _: Int) async throws -> [MemoryItem] {
+        []
+    }
+}
+
+private final class Failures: @unchecked Sendable {
+    private let lock = NSLock()
+    private var errors: [any Error] = []
+
+    var all: [any Error] {
+        self.lock.withLock { self.errors }
+    }
+
+    func add(_ error: any Error) {
+        self.lock.withLock { self.errors.append(error) }
     }
 }
