@@ -82,6 +82,30 @@ struct ToolInvocationPipelineTests {
         #expect(invocation.text.hasSuffix(ToolFailure.guidance))
     }
 
+    @Test("An error the model can put right gives its own next step, once per attempt")
+    func correctableError() async {
+        let progress = RunawayGuard.Progress()
+        let pipeline = ToolInvocationPipeline()
+        func callWithWrongId() async -> ToolInvocation {
+            await pipeline.invoke(Self.call("health__check"), progress: progress) {
+                throw UnknownId()
+            }
+        }
+
+        let first = await callWithWrongId()
+        #expect(first.result.isError)
+        #expect(first.text.contains("Unknown id 'water'"))
+        #expect(first.text.hasSuffix("Look the id up, then try again."))
+        #expect(!first.text.contains(ToolFailure.guidance))
+        // The guard stops an attempt whose tools all failed, so this one
+        // isn't counted yet.
+        #expect(progress.outcomes.failed.isEmpty)
+
+        let second = await callWithWrongId()
+        #expect(second.text.hasSuffix(ToolFailure.guidance))
+        #expect(progress.outcomes.failed.count == 1)
+    }
+
     @Test("JSON output is rendered; text output is passed as it is")
     func rendersOutputByKind() async {
         let pipeline = ToolInvocationPipeline()
@@ -167,6 +191,11 @@ struct ToolInvocationPipelineTests {
     private struct Failure: Error, CustomStringConvertible {
         let message: String
         var description: String { self.message }
+    }
+
+    private struct UnknownId: CorrectableToolError, CustomStringConvertible {
+        let nextStep = "Look the id up, then try again."
+        let description = "Unknown id 'water'"
     }
 
     private final class Counter: @unchecked Sendable {
