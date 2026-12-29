@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-29
+
 ### Added
 
 - `OpenAIChatProvider` in WorkflowKit: chat with tools over any server that speaks OpenAI's `/chat/completions`. The model names a tool; the agent runs it on the device, behind the same approvals and limits as with an on-device model, and sends back what it returned.
