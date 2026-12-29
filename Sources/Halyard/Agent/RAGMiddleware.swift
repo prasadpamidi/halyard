@@ -1,4 +1,7 @@
 import Foundation
+import Logging
+
+private let recallLogger = Logger(label: "com.halyard.agent.recall")
 
 // MARK: - RAGMiddleware
 
@@ -8,23 +11,36 @@ import Foundation
 ///
 /// Only fires on `state.stepCount == 0` so multi-step tool-calling runs
 /// don't accumulate retrieval context across iterations.
+///
+/// Memories help an answer but aren't needed for one: when the store
+/// fails or is too slow, the turn goes on without them.
 public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
     // MARK: Lifecycle
 
+    /// - Parameters:
+    ///   - recallTimeout: How long to wait for the store before going on
+    ///     without memories. `nil` waits as long as it takes, which is
+    ///     fine on the device; set it for a store across a network.
+    ///   - onRecallFailure: Told why a turn went on without memories:
+    ///     the store's error, or `AgentError.timeout`.
     public init(
         memoryStore: any MemoryStore,
         namespace: [String],
         topK: Int = 5,
         minimumScore: Float? = nil,
         instructionPrefix: String = "Relevant memories that may help:",
-        onRecall: (@Sendable ([MemoryMatch]) -> Void)? = nil
+        recallTimeout: Duration? = nil,
+        onRecall: (@Sendable ([MemoryMatch]) -> Void)? = nil,
+        onRecallFailure: (@Sendable (any Error) -> Void)? = nil
     ) {
         self.memoryStore = memoryStore
         self.namespace = namespace
         self.topK = topK
         self.minimumScore = minimumScore
         self.instructionPrefix = instructionPrefix
+        self.recallTimeout = recallTimeout
         self.onRecall = onRecall
+        self.onRecallFailure = onRecallFailure
     }
 
     // MARK: Public
@@ -38,12 +54,9 @@ public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
             return state
         }
 
-        let candidates = try await memoryStore.recall(
-            query: userText,
-            namespace: self.namespace,
-            topK: self.topK,
-            filter: nil
-        )
+        guard let candidates = try await self.recall(userText) else {
+            return state
+        }
         // Recall only what relates to the turn, when the caller has
         // calibrated a floor.
         //
@@ -143,7 +156,9 @@ public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
     private let topK: Int
     private let minimumScore: Float?
     private let instructionPrefix: String
+    private let recallTimeout: Duration?
     private let onRecall: (@Sendable ([MemoryMatch]) -> Void)?
+    private let onRecallFailure: (@Sendable (any Error) -> Void)?
 
     private static func lastUserText(in messages: [Message]) -> String? {
         messages.last(where: { $0.role == .user })?.textContent
@@ -151,5 +166,28 @@ public final class RAGMiddleware: AgentMiddleware, @unchecked Sendable {
 
     private static func lastUserMessageIndex(in messages: [Message]) -> Int? {
         messages.lastIndex(where: { $0.role == .user })
+    }
+
+    /// What the store has for `query`, or `nil` when it failed or took
+    /// too long. Throws only when the run itself was cancelled.
+    private func recall(_ query: String) async throws -> [MemoryMatch]? {
+        let ask: @Sendable () async throws -> [MemoryMatch] = { [memoryStore, namespace, topK] in
+            try await memoryStore.recall(query: query, namespace: namespace, topK: topK, filter: nil)
+        }
+        do {
+            guard let recallTimeout else {
+                return try await ask()
+            }
+            return try await ToolInvocationPipeline.run(ask, timeout: recallTimeout)
+        } catch {
+            try Task.checkCancellation()
+            // The type only: a store's error can quote the user's message.
+            recallLogger.warning(
+                "recall failed; going on without memories",
+                metadata: ["error": "\(type(of: error))"]
+            )
+            self.onRecallFailure?(error)
+            return nil
+        }
     }
 }
