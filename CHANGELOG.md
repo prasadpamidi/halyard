@@ -7,10 +7,12 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-29
+
 ### Fixed
 
 - `MLXProvider` lets Gemma 4 and LFM2 models write only the names of tools they were offered. Asked for yesterday's water, Gemma 4 E4B called `fitlog__fitlog_get_history`, which doesn't exist, and then said it had no data. A prompt with an image isn't limited.
-- `ProviderCapabilities.foundationModelsDefault` never reports a window under 4,096 tokens, the smallest an on-device model has had. In a few launches the first turn's budget had no room for the tool the question needed, most likely from a wrong reading, which is now logged.
+- `ProviderCapabilities.foundationModelsDefault` never reports a window under 4,096 tokens, the smallest an on-device model has had. After a long pause, `SystemLanguageModel.contextSize` can read 0 at the first turn, which left no room for the tool the question needed. A smaller reading is now logged.
 
 ## [0.16.4] - 2026-12-29
 
