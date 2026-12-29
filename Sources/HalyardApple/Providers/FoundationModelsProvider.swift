@@ -779,17 +779,30 @@
         /// The window is the model's own `contextSize` where the OS
         /// reports it (iOS / macOS 26.4), so a budget derived from these
         /// capabilities follows the model rather than assuming 4,096
-        /// (A1); 4,096 before that.
+        /// (A1); 4,096 before that. No on-device model has had less, so a
+        /// smaller number means the model wasn't ready to say: see
+        /// `foundationModels(window:)`.
         public static var foundationModelsDefault: ProviderCapabilities {
-            var window = 4096
+            var window = self.smallestFoundationModelsWindow
             if #available(iOS 26.4, macOS 26.4, *) {
                 window = SystemLanguageModel.default.contextSize
             }
             return .foundationModels(window: window)
         }
 
+        /// The smallest window of any Foundation Models on-device model.
+        static let smallestFoundationModelsWindow = 4096
+
+        /// `window` is what the OS reported. In a few app launches the first
+        /// turn had a budget no tool fitted, and lost the tool its own
+        /// prompt told the model to call. A reading too small to be real is
+        /// the likely cause; the log line says if it happens again.
         static func foundationModels(window: Int) -> ProviderCapabilities {
-            ProviderCapabilities(
+            if window < self.smallestFoundationModelsWindow {
+                fmLog.notice("contextSize is \(window, privacy: .public); using \(self.smallestFoundationModelsWindow)")
+            }
+            let window = max(window, self.smallestFoundationModelsWindow)
+            return ProviderCapabilities(
                 modelIdentifier: "apple.foundationmodels.default",
                 supportsStreaming: true,
                 supportsToolUse: true,
