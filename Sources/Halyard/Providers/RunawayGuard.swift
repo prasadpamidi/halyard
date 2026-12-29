@@ -325,6 +325,19 @@ public struct RunawayGuard: Sendable {
             return self.lastMark
         }
 
+        /// Whether a failed call may still be put right (`CorrectableToolError`).
+        /// Once per attempt: a model that sends the same wrong id again
+        /// would otherwise go on until it is out of calls.
+        func takeCorrection() -> Bool {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            guard !self.correctionTaken else {
+                return false
+            }
+            self.correctionTaken = true
+            return true
+        }
+
         // MARK: Private
 
         private static let mostRepeats = 2
@@ -333,6 +346,7 @@ public struct RunawayGuard: Sendable {
         private let lock = NSLock()
         private let maxToolCalls: Int
         private var read: [String: Set<String>] = [:]
+        private var correctionTaken = false
         private var repeats = 0
         private var calls = 0
         private var inFlight = 0

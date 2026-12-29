@@ -1,5 +1,22 @@
 import Foundation
 
+// MARK: - CorrectableToolError
+
+/// A tool's error that the model can put right by calling again, such as
+/// an id the server doesn't know when another tool lists the real ones.
+///
+/// `ToolFailure.guidance` says not to call other tools. Added to an error
+/// that says "look the right id up and try again", it left the model with
+/// two orders that contradict each other, and it gave up. So this error's
+/// `nextStep` is read in place of the guidance.
+///
+/// The model gets one such chance per attempt. After that the error reads
+/// like any other failure.
+public protocol CorrectableToolError: Error {
+    /// What to do next, as an instruction to the model.
+    var nextStep: String { get }
+}
+
 // MARK: - ToolFailure
 
 /// What the model is told when a tool call fails.
@@ -23,6 +40,8 @@ import Foundation
 /// weight nearby text far above distant instructions — and it cannot
 /// drift out of sync with a tool policy written somewhere else.
 public enum ToolFailure {
+    // MARK: Public
+
     /// Appended to a failed tool's result before the model reads it.
     ///
     /// Phrased as what to *do*, not what to avoid. "Don't hallucinate"
@@ -129,6 +148,13 @@ public enum ToolFailure {
 
     /// Render a result for the model, appending guidance on failure.
     public static func render(_ result: ToolExecutionResult) -> String {
+        self.render(result, nextStep: self.guidance)
+    }
+
+    // MARK: Internal
+
+    /// Render a result, with `nextStep` after it if it is a failure.
+    static func render(_ result: ToolExecutionResult, nextStep: String) -> String {
         let body: String =
             if let data = try? result.output.canonicalData(),
             let string = String(data: data, encoding: .utf8) {
@@ -139,6 +165,6 @@ public enum ToolFailure {
         guard result.isError else {
             return body
         }
-        return "\(body)\n\n\(Self.guidance)"
+        return "\(body)\n\n\(nextStep)"
     }
 }

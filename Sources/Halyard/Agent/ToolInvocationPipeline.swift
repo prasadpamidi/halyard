@@ -49,8 +49,8 @@ public struct ToolInvocation: Sendable {
 /// 2. runs it under `timeout`, without waiting on a tool that ignores
 ///    cancellation;
 /// 3. turns a thrown error or a timeout into a failed result carrying
-///    `ToolFailure.guidance`, so the model reads the failure and the
-///    turn goes on;
+///    `ToolFailure.guidance`, or a `CorrectableToolError`'s own next
+///    step, so the model reads the failure and the turn goes on;
 /// 4. bounds the text to the result share (`ToolResultAllowance` for
 ///    one attempt's results together, otherwise `ToolResultPolicy`);
 /// 5. reports the call to `onInvocation`.
@@ -204,9 +204,9 @@ public struct ToolInvocationPipeline: Sendable {
 
         // A stop for the background waits for the call to report (H3).
         self.turnStop?.toolStarted()
-        let execution = await self.execute(body)
+        let execution = await self.execute(body, progress: progress)
         self.turnStop?.toolEnded()
-        if !execution.cancelled {
+        if !execution.cancelled, !execution.correctable {
             progress?.noteResult(call, result: execution.result, isRead: effect == .readOnly)
         }
         let checked = await self.check(execution.rendered, of: call)
@@ -280,6 +280,8 @@ public struct ToolInvocationPipeline: Sendable {
         let rendered: String
         let cancelled: Bool
         var timedOut = false
+        /// The model reads how to put the call right, so the attempt goes on.
+        var correctable = false
 
         var outcome: ToolCallOutcome {
             if self.cancelled {
@@ -405,7 +407,10 @@ public struct ToolInvocationPipeline: Sendable {
     }
 
     /// Runs the tool under the timeout.
-    private func execute(_ body: @escaping @Sendable () async throws -> Output) async -> Execution {
+    private func execute(
+        _ body: @escaping @Sendable () async throws -> Output,
+        progress: RunawayGuard.Progress?
+    ) async -> Execution {
         let started = ContinuousClock.now
         do {
             switch try await Self.run(body, timeout: self.timeout) {
@@ -426,6 +431,14 @@ public struct ToolInvocationPipeline: Sendable {
                 isError: true,
                 duration: ContinuousClock.now - started
             )
+            if let error = error as? any CorrectableToolError, progress?.takeCorrection() ?? true {
+                return Execution(
+                    result: result,
+                    rendered: ToolFailure.render(result, nextStep: error.nextStep),
+                    cancelled: false,
+                    correctable: true
+                )
+            }
             var timedOut = false
             if case AgentError.timeout = error {
                 timedOut = true
