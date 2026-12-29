@@ -53,6 +53,26 @@ struct TopicRouteTests {
         #expect(budget.admitHidden("summarize"))
     }
 
+    /// "What was August?" after a reply that was only a chart.
+    @Test("It sees which rows and columns came back, and none of their values")
+    func seesTheData() async throws {
+        let router = StubRouter(.continuesTask)
+        let rows = ["07", "08", "09", "10", "11", "12"].map { #"{"month":"2026-\#($0)","orders":232,"revenue":19750}"# }
+        _ = await Self.assemble("What was August?", with: router, history: [
+            .user("Show revenue per month"),
+            .assistant("", toolCalls: [ToolCall(id: "1", name: "niora__niora_check", arguments: .object([:]))]),
+            .tool(callId: "1", text: #"{"months":[\#(rows.joined(separator: ","))]}"#),
+            .assistant("", toolCalls: [ToolCall(id: "2", name: "visualize", arguments: .object([:]))]),
+            .tool(callId: "2", text: "Chart shown."),
+            .assistant("A line chart showing monthly revenue is available."),
+        ])
+        let request = try #require(router.requests.first)
+        #expect(request.data == ["months: 6 rows, 2026-07 to 2026-12, with month, orders, revenue"])
+
+        _ = await Self.assemble("Tell me a fun fact", with: router)
+        #expect(router.requests.last?.data.isEmpty == true)
+    }
+
     @Test("Not asked when it can't matter or the turn allows no hidden calls")
     func notAsked() async {
         let router = StubRouter(.newTopic)

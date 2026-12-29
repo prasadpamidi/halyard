@@ -57,12 +57,17 @@
                 "\(message.role == .user ? "User" : "Assistant"): \(message.textContent.prefix(400))"
             }
             let facts = request.knownFacts.prefix(8).map { "- \($0.prefix(160))" }
-            return [
+            let data = request.data.prefix(2).map { "- \($0.prefix(200))" }
+            var parts = [
                 "The service's tools:\n" + tools.joined(separator: "\n"),
                 "Last exchange:\n" + exchange.joined(separator: "\n"),
-                "Known facts about the user:\n" + (facts.isEmpty ? "none" : facts.joined(separator: "\n")),
-                "New message:\n" + request.message.prefix(600),
-            ].joined(separator: "\n\n")
+            ]
+            if !data.isEmpty {
+                parts.append("Data the service returned:\n" + data.joined(separator: "\n"))
+            }
+            parts.append("Known facts about the user:\n" + (facts.isEmpty ? "none" : facts.joined(separator: "\n")))
+            parts.append("New message:\n" + request.message.prefix(600))
+            return parts.joined(separator: "\n\n")
         }
 
         // MARK: Private

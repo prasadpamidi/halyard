@@ -3682,5 +3682,268 @@
     "text": "who discoverd gravtiy"
    }
   ]
+ },
+ {
+  "id": "shop chart",
+  "split": "dev",
+  "server": "Shopkeep",
+  "tools": {
+   "shopkeep_revenue_by_month": "Orders and revenue for each month.",
+   "shopkeep_list_products": "List products with stock and price."
+  },
+  "user": "Show revenue per month",
+  "assistant": "A line chart showing monthly revenue is available.",
+  "facts": [
+   "The user's name is Mina",
+   "The user lives in Turin",
+   "The user works as a florist"
+  ],
+  "data": [
+   "months: 6 rows, 2026-07 to 2026-12, with month, orders, revenue"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "What was August?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and November?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "which one was best?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "only the last three"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "as bars please"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "why did it drop?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "How many orders in October?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "what did I make in total"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "which product is running low"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Y en septiembre?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "Wie war der August?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "waht was agust"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "Who is August named after?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "How many days are in November?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What is the capital of Austria?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "when does winter start"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "nice, thanks!"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "good morning"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "Where do I live?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my job"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "write a short poem about autumn"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "ideas for a birthday present"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "Wer hat die Zauberflöte komponiert?"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "whos the presidnt of france"
+   }
+  ]
+ },
+ {
+  "id": "sleep chart",
+  "split": "dev",
+  "server": "Vita",
+  "tools": {
+   "vita_explore": "Find what Vita can do.",
+   "vita_check": "Read data from Vita.",
+   "vita_act": "Change something in Vita."
+  },
+  "user": "Chart my sleep for the last week",
+  "assistant": "Here is your sleep chart.",
+  "facts": [
+   "The user's name is Mina",
+   "The user lives in Turin",
+   "The user works as a florist"
+  ],
+  "data": [
+   "days: 7 rows, 2026-12-21 to 2026-12-27, with date, hours, quality"
+  ],
+  "cases": [
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "What was Tuesday?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "and the 24th?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "worst night?"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "compare with the week before"
+   },
+   {
+    "kind": "elliptical",
+    "label": "keep",
+    "text": "was that enough?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "How many steps did I walk on Friday?"
+   },
+   {
+    "kind": "own data",
+    "label": "keep",
+    "text": "average hours?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "¿Y el jueves?"
+   },
+   {
+    "kind": "language",
+    "label": "keep",
+    "text": "et dimanche ?"
+   },
+   {
+    "kind": "typo",
+    "label": "keep",
+    "text": "waht about wensday"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "Why do people dream?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "What day was New Year 2000?"
+   },
+   {
+    "kind": "general",
+    "label": "leave",
+    "text": "who invented the alarm clock"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "ok cool"
+   },
+   {
+    "kind": "small talk",
+    "label": "leave",
+    "text": "how are you?"
+   },
+   {
+    "kind": "known fact",
+    "label": "leave",
+    "text": "what's my name"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "tell me a bedtime story"
+   },
+   {
+    "kind": "creative",
+    "label": "leave",
+    "text": "suggest a slogan for my shop"
+   },
+   {
+    "kind": "language",
+    "label": "leave",
+    "text": "¿Cuál es la capital de Suecia?"
+   },
+   {
+    "kind": "typo",
+    "label": "leave",
+    "text": "how far is teh sun"
+   }
+  ]
  }
 ]

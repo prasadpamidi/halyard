@@ -21,6 +21,8 @@ public enum TopicRoutingEval {
         public let user: String
         public let assistant: String
         public let facts: [String]
+        /// What tables the tools returned, as the assembler outlines them.
+        public let data: [String]?
         public let cases: [Case]
 
         public func request(for item: Case) -> TopicRequest {
@@ -34,7 +36,8 @@ public enum TopicRoutingEval {
                         inputSchema: .object(properties: [:], required: [])
                     )
                 },
-                knownFacts: self.facts
+                knownFacts: self.facts,
+                data: self.data ?? []
             )
         }
     }
