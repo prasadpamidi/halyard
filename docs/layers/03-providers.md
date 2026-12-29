@@ -467,7 +467,7 @@ the turn. Hidden calls still run wherever the app runs them.
 
 ## What this layer does NOT include
 
-- Concrete provider implementations. Those live in `HalyardApple`.
+- Concrete provider implementations. Those live in `HalyardApple`, except `OpenAIChatProvider`, which is in WorkflowKit because it needs nothing from Apple.
 - HTTP clients. `Halyard` does not import `URLSession`. If a remote provider is needed, the user injects an `HTTPClient`.
 - The agent loop. Providers are providers; the loop is in Layer 5.
 - Memory. Embedders live here, but `VectorStore` and `MemoryStore` are Layer 4.

@@ -56,13 +56,28 @@ enum ServerLLMHTTP {
         headers: [String: String],
         session: URLSession = .shared
     ) async throws -> Data {
+        try await self.post(
+            url: url,
+            body: JSONSerialization.data(withJSONObject: body),
+            headers: headers,
+            session: session
+        )
+    }
+
+    /// As `postJSON`, for a body that is encoded already.
+    static func post(
+        url: URL,
+        body: Data,
+        headers: [String: String],
+        session: URLSession = .shared
+    ) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpBody = body
 
         let data: Data
         let response: URLResponse
