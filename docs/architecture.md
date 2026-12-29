@@ -236,7 +236,7 @@ platform implementations of `LLMProvider`, `ChatHistory`,
 |---|---|---|
 | `HalyardTests` | Linux CI + Apple CI | Layers 1–6 using `MockLLMProvider`, in-memory memory, fixture tools |
 | `HalyardAppleTests` | Apple only | FoundationModels, Private Cloud Compute mapping, GRDB stores, device conditions |
-| `HalyardMLXTests` | Apple Silicon, `MLX` trait | MLX engines, prefix-cache planning |
+| `HalyardMLXTests` | Apple Silicon, `MLX` trait | MLX engines, prefix-cache planning, tool-name tables |
 | Harness eval (`Tests/HalyardTests/Eval`) | Linux + Apple | Every harness hypothesis in [evals.md](evals.md), three arms each |
 | Stress + device tier | Mac (`harness_stress`) | The eval at scale, and on the real on-device model |
 

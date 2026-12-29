@@ -7,6 +7,10 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- `MLXProvider` lets Gemma 4 and LFM2 models write only the names of tools they were offered. Asked for yesterday's water, Gemma 4 E4B called `fitlog__fitlog_get_history`, which doesn't exist, and then said it had no data. A prompt with an image isn't limited.
+
 ## [0.16.4] - 2026-12-29
 
 ### Added

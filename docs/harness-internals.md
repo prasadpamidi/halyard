@@ -141,7 +141,7 @@ tokens. The heuristic alone was off by 0.69x to 2x.
 | `FoundationModelsProvider` | on device | Runs tools in its own session; every session tool is wrapped by the pipeline; keeps its model session warm across turns (H2); reply cap 768 tokens |
 | `PrivateCloudComputeProvider` | Apple servers | Same session model and pipeline, larger window; quota and rate errors map to cooldown |
 | `AppleMLX` (`MLXEngine.apple`) | on device, iOS/macOS 27 | Apple's `MLXLanguageModel` behind the FoundationModels provider: same transcript, tools and guards |
-| `MLXProvider` (`MLXEngine.halyard`) | on device | Halyard's own MLX loop; reuses the prompt prefix's KV cache across turns (H4); fallback below 27 |
+| `MLXProvider` (`MLXEngine.halyard`) | on device | Halyard's own MLX loop; reuses the prompt prefix's KV cache across turns (H4); Gemma 4 and LFM2 can write only the names of offered tools; fallback below 27 |
 | Cloud providers | server | Through `TieredLLMProvider` and the router |
 
 Every stream runs under two guards:
