@@ -110,6 +110,16 @@ extension ResultTable {
         return text + ". Columns:"
     }
 
+    /// "days: 30 rows, 2026-11-21 to 2026-12-20, with date, steps": what
+    /// is in the table, without a value from it.
+    func outline(timeZone: TimeZone) -> String {
+        var text = "\(self.name): \(self.truncatedFrom ?? self.rows.count) rows"
+        if let span = self.span(of: self.rows, timeZone: timeZone) {
+            text += ", \(span)"
+        }
+        return text + ", with " + self.columns.prefix(8).map(\.name).joined(separator: ", ")
+    }
+
     /// "- hydration.total_ml: 1,200 to 2,850", or with figures
     /// "- hydration.total_ml: 1,200 to 2,850, average 2,100, sum of the 7
     /// rows 14,700". Called a total and put first, the sum of a month's

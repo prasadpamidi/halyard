@@ -563,7 +563,8 @@ public struct DefaultContextAssembler: ContextAssembler {
                 message: query,
                 exchange: Self.taskMessages(in: messages, turns: self.workingSetTurns),
                 tools: (working + family).compactMap { byName[$0]?.definition },
-                knownFacts: RAGMiddleware.recalledFacts(in: messages)
+                knownFacts: RAGMiddleware.recalledFacts(in: messages),
+                data: Self.taskData(in: messages, turns: self.workingSetTurns)
             )
             if let router = self.topicRouter {
                 await route.decide(request, with: router)
@@ -831,6 +832,21 @@ extension DefaultContextAssembler {
     /// called nothing. Without that, two jokes in a row would share a
     /// word and bring the tools back.
     static func taskMessages(in messages: [Message], turns: Int) -> [Message] {
+        self.taskTurns(in: messages, turns: turns).filter { $0.role == .user || $0.role == .assistant }
+    }
+
+    /// The tables in the newest result of those turns that holds figures.
+    /// A list of what a server can do isn't data to ask about.
+    static func taskData(in messages: [Message], turns: Int) -> [String] {
+        for message in self.taskTurns(in: messages, turns: turns).reversed() where message.role == .tool {
+            if let result = ResultTables(text: message.textContent), result.canBeQueried {
+                return result.tables.prefix(2).map { $0.outline(timeZone: .current) }
+            }
+        }
+        return []
+    }
+
+    private static func taskTurns(in messages: [Message], turns: Int) -> [Message] {
         guard let latest = messages.lastIndex(where: { $0.role == .user }) else {
             return []
         }
@@ -842,7 +858,7 @@ extension DefaultContextAssembler {
             guard turn.contains(where: { !$0.toolCalls.isEmpty }) else {
                 return []
             }
-            return turn.filter { $0.role == .user || $0.role == .assistant }
+            return Array(turn)
         }
     }
 

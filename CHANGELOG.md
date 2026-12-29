@@ -11,6 +11,10 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 - `CorrectableToolError`: a tool's error that says what the model should do next, such as look an id up and call again. The model reads that in place of `ToolFailure.guidance`, which says not to call other tools, and the turn goes on. Once per attempt.
 
+### Fixed
+
+- A follow-up about data the reply didn't spell out keeps its tools. After "A line chart showing monthly revenue is available.", "What was August?" was taken for a new topic and got no tools, because the topic router saw only what was said. It now also sees which rows, dates and columns the tools returned (`TopicRequest.data`).
+
 ## [0.16.3] - 2026-12-28
 
 ### Added

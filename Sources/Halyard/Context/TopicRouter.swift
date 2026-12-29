@@ -13,11 +13,19 @@ public struct TopicRequest: Sendable {
     ///     called the tools, oldest first, without the tool results.
     ///   - tools: The tools those turns used and their siblings.
     ///   - knownFacts: What was recalled about the user for this message.
-    public init(message: String, exchange: [Message], tools: [ToolDefinition], knownFacts: [String] = []) {
+    ///   - data: What tables the tools returned: rows, dates, columns.
+    public init(
+        message: String,
+        exchange: [Message],
+        tools: [ToolDefinition],
+        knownFacts: [String] = [],
+        data: [String] = []
+    ) {
         self.message = message
         self.exchange = exchange
         self.tools = tools
         self.knownFacts = knownFacts
+        self.data = data
     }
 
     // MARK: Public
@@ -26,6 +34,10 @@ public struct TopicRequest: Sendable {
     public let exchange: [Message]
     public let tools: [ToolDefinition]
     public let knownFacts: [String]
+    /// "months: 6 rows, 2026-07 to 2026-12, with month, orders,
+    /// revenue". A reply can be only "Here is the chart", and then nothing
+    /// said tells a router that "What was August?" is about it.
+    public let data: [String]
 
     /// The decision when the words alone settle it, so a router needn't
     /// ask a model: thanks, small talk or a question a known fact answers
