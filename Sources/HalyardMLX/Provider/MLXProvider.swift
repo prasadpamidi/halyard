@@ -589,13 +589,15 @@
                 : MLXToolBridge.toolSpecs(fromDefinitions: toolsForModel)
             let names = toolsForModel.map(\.name)
             let opening = self.modelCapabilities.toolCallOpening
+            let unread = self.modelCapabilities.formatLeavingCallsUnread
             guard let prefixCache = self.prefixCache, self.modelCapabilities.kind == .textOnly else {
                 let generation: AsyncStream<Generation> =
                     if names.isEmpty || opening == nil || lmInput.image != nil {
                         // Loads a vision model's image part when it is needed,
                         // which only the container can do. It takes no
-                        // components, so a prompt with an image goes without the
-                        // limit on tool names.
+                        // components and no other call format, so a prompt with an
+                        // image goes without the limit on tool names, and
+                        // mlx-swift-lm reads Gemma 4's calls there.
                         try await container.generate(
                             input: lmInput,
                             parameters: parameters,
@@ -606,7 +608,7 @@
                             try MLXLMCommon.generate(
                                 input: lmInput,
                                 parameters: parameters,
-                                context: context,
+                                context: context.reading(unread),
                                 components: .offering(tools: names, opening: opening, tokenizer: context.tokenizer),
                                 tools: toolSpecs
                             )
@@ -614,6 +616,7 @@
                     }
                 try await self.consume(
                     generation: generation,
+                    tools: toolsForModel,
                     continuation: continuation,
                     reusedPromptTokens: nil
                 )
@@ -626,7 +629,7 @@
                     input: checkout?.input ?? lmInput,
                     cache: checkout?.cache,
                     parameters: parameters,
-                    context: context,
+                    context: context.reading(unread),
                     components: .offering(tools: names, opening: opening, tokenizer: context.tokenizer),
                     tools: toolSpecs
                 )
@@ -635,6 +638,7 @@
             do {
                 try await self.consume(
                     generation: generation,
+                    tools: toolsForModel,
                     continuation: continuation,
                     reusedPromptTokens: checkout?.value.reused
                 )
@@ -671,6 +675,7 @@
         /// text. Currently covered: Gemma 4, Llama 3.x.
         private func consume(
             generation: AsyncStream<Generation>,
+            tools: [ToolDefinition],
             continuation: AsyncThrowingStream<ProviderEvent, any Error>.Continuation,
             reusedPromptTokens: Int?
         ) async throws {
@@ -680,7 +685,7 @@
             var pendingToolCalls: [Halyard.ToolCall] = []
             var gemma4Parser: Gemma4ToolCallStreamParser? =
                 self.modelCapabilities.usesGemma4ToolFormat
-                    ? Gemma4ToolCallStreamParser()
+                    ? Gemma4ToolCallStreamParser(tools: MLXToolBridge.toolSpecs(fromDefinitions: tools))
                     : nil
             var llama3Parser: Llama3ToolCallStreamParser? =
                 self.modelCapabilities.usesLlama3ToolFormat
@@ -839,6 +844,19 @@
             } else {
                 false
             }
+        }
+    }
+
+    extension ModelContext {
+        /// The same model, with its replies read for calls in `format`.
+        /// `nil` keeps the model's own.
+        func reading(_ format: ToolCallFormat?) -> ModelContext {
+            guard let format else {
+                return self
+            }
+            var context = self
+            context.configuration.toolCallFormat = format
+            return context
         }
     }
 #endif
