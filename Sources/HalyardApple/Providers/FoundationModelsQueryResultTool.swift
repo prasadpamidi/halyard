@@ -104,6 +104,9 @@
                 id, input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
+            // An answer that only says the day isn't there has no figures to
+            // point back to.
+            let isOneTurn = isOneTurn && !self.lacksRows(input.question, form: form)
             if let answer = await self.given.answer(to: key) {
                 return Output(
                     answer: isOneTurn
@@ -170,6 +173,11 @@
                     details: limited
                 ))
             }
+            if let own = self.ownTimes(question, form: form) {
+                var other = details
+                other.times = own
+                try parts.append("For the time you asked about:\n" + form.answer(columns: columns, details: other))
+            }
             return ([namedDays].compactMap(\.self) + [parts.joined(separator: "\n")]).joined(separator: " ")
         }
 
@@ -180,6 +188,25 @@
                 return nil
             }
             return self.read(question).times.flatMap { $0.isEmpty ? nil : $0 }
+        }
+
+        /// The times the model asks about when the data has nothing for the
+        /// user's: told there is no row for four weeks ago, it asked for a
+        /// day that is there and was told about four weeks ago again.
+        func ownTimes(_ question: String, form: TableQueryForm) -> [QuestionTime]? {
+            guard let asked = self.details(question).times, !asked.isEmpty, !form.hasRows(in: asked),
+                  let own = self.read(question).times?.filter({ form.hasRows(in: [$0]) }), !own.isEmpty else {
+                return nil
+            }
+            return own
+        }
+
+        /// Whether the data has nothing for any time that was asked about.
+        func lacksRows(_ question: String, form: TableQueryForm) -> Bool {
+            guard let asked = self.details(question).times, !asked.isEmpty else {
+                return false
+            }
+            return !form.hasRows(in: asked) && self.ownTimes(question, form: form) == nil
         }
 
         /// The model's pick, then the columns the question names outright.

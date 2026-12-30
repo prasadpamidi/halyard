@@ -235,6 +235,22 @@ struct TableQueryFormTests {
     }
 
     @Test
+    func aFormKnowsWhichTimesItHasRowsFor() throws {
+        let text = #"{"days":[{"date":"2026-12-23","kg":73.5},{"date":"2026-12-29","kg":73.4}]}"#
+        let form = try #require(ResultTables(text: text).flatMap { TableQueryForm($0) })
+        #expect(form.hasRows(in: [.day("2026-12-23")]))
+        #expect(!form.hasRows(in: [.day("2026-12-01")]))
+        #expect(form.hasRows(in: [.day("2026-12-01"), .day("2026-12-29")]))
+        #expect(!form.hasRows(in: [.span(from: "2026-12-01", to: "2026-12-07")]))
+        #expect(form.hasRows(in: [.span(from: "2026-12-01", to: "2026-12-23")]))
+        #expect(form.hasRows(in: [.newest(.init(count: 2, unit: .days))]))
+        let months = #"{"months":[{"month":"2026-11","kg":74},{"month":"2026-12","kg":73}]}"#
+        #expect(try #require(ResultTables(text: months).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
+        let undated = #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#
+        #expect(try #require(ResultTables(text: undated).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
+    }
+
+    @Test
     func aTimeIsNotDroppedSilentlyWhenTheDataHasNoDates() throws {
         let shops = try #require(ResultTables(text: #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#))
         let answer = try #require(TableQueryForm(shops)).answer(

@@ -42,6 +42,21 @@
             XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
+        /// The user asked about four weeks ago and the data starts later. The
+        /// model then asked for days that are there, five times over.
+        func testADayTheModelNamesCountsWhenTheUsersIsMissing() throws {
+            let text = #"{"days":[{"date":"2026-12-14","kg":73.5},{"date":"2026-12-20","kg":73.4}]}"#
+            let form = try XCTUnwrap(ResultTables(text: text).flatMap { TableQueryForm($0) })
+            let missing = self.tool("Is my weight up from four weeks ago?")
+            XCTAssertEqual(missing.ownTimes("kg for 2026-12-14", form: form), [.day("2026-12-14")])
+            XCTAssertFalse(missing.lacksRows("kg for 2026-12-14", form: form))
+            XCTAssertNil(missing.ownTimes("kg for 2026-12-01", form: form))
+            XCTAssertTrue(missing.lacksRows("kg four weeks ago", form: form))
+            let there = self.tool("What was my weight on 2026-12-20?")
+            XCTAssertNil(there.ownTimes("kg for 2026-12-14", form: form))
+            XCTAssertFalse(there.lacksRows("kg for 2026-12-14", form: form))
+        }
+
         /// The model asked for a week's total, then its average, highest and
         /// lowest, and got all of them each time.
         func testFiguresTheTurnHasAreNotGivenTwice() async {
