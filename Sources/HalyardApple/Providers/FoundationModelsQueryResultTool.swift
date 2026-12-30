@@ -176,7 +176,8 @@
             if let own = self.ownTimes(question, form: form) {
                 var other = details
                 other.times = own
-                try parts.append("For the time you asked about:\n" + form.answer(columns: columns, details: other))
+                // Each figure names its own day, so it can't pass for the user's.
+                try parts.append(form.answer(columns: columns, details: other))
             }
             return ([namedDays].compactMap(\.self) + [parts.joined(separator: "\n")]).joined(separator: " ")
         }
