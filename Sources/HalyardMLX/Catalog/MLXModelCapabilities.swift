@@ -237,10 +237,10 @@
 
         /// `true` for models in the Gemma 4 family. Their chat
         /// template emits a tool-call format
-        /// (`<|tool_call>call:NAME{...}<tool_call|>`) that no
-        /// `mlx-swift-lm` parser handles, so `MLXProvider` routes
-        /// raw `.chunk` text through `Gemma4ToolCallStreamParser`
-        /// instead of relying on `Generation.toolCall` events.
+        /// (`<|tool_call>call:NAME{...}<tool_call|>`) that
+        /// `mlx-swift-lm` reads wrongly when a string is in ordinary
+        /// quotes, so `MLXProvider` routes raw `.chunk` text through
+        /// `Gemma4ToolCallStreamParser` instead.
         public var usesGemma4ToolFormat: Bool {
             self.family == "gemma-4"
         }
@@ -322,6 +322,17 @@
                 || self.usesLlama3ToolFormat
                 || self.usesQwenToolFormat
                 || self.usesLFM2ToolFormat
+        }
+
+        /// A call format this family never writes, so that mlx-swift-lm hands
+        /// its calls on as text for Halyard to read. Leaving the format out
+        /// isn't enough: the library then finds it in the chat template.
+        /// `nil` where that isn't needed.
+        ///
+        /// `.gemma` is the older `<start_function_call>` form. `.json` won't
+        /// do: it also takes any JSON in the reply for a call.
+        var formatLeavingCallsUnread: ToolCallFormat? {
+            self.usesGemma4ToolFormat ? .gemma : nil
         }
 
         /// How this family starts a tool call, for limiting the names it

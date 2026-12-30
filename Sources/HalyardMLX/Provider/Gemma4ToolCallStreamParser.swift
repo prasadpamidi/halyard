@@ -14,21 +14,16 @@
     /// }<tool_call|>
     /// ```
     ///
-    /// `mlx-swift-lm`'s built-in `ToolCallProcessor` doesn't recognise
-    /// either the `<|tool_call>` / `<tool_call|>` delimiters or the
-    /// `call:NAME{...}` interior — every existing
-    /// `ToolCallParser` (`.gemma`, `.json`, `.glm4`, …) targets a
-    /// different shape. Until upstream adds Gemma 4 support, HalyardMLX
-    /// loads Gemma 4 with `toolCallFormat: nil` and pulls tool calls
-    /// back out of the raw `.chunk` stream here.
+    /// `mlx-swift-lm` has a reader for this format, but it keeps the quotes
+    /// of a string the model wrote as `"text"`, so a tool got a value that
+    /// was never meant. `MLXProvider` has the library leave Gemma 4's calls
+    /// alone and pulls them out of the raw `.chunk` stream here.
     ///
     /// The parser is a small two-state machine over text chunks. It
     /// holds back any trailing prefix that could be the start of a
     /// `<|tool_call>` marker so partial markers split across chunk
-    /// boundaries don't leak into the user-visible text. Strings in
-    /// argument values are wrapped by the `<|"|>` escape marker and
-    /// non-string values (numbers, booleans, null) are bare; both are
-    /// surfaced as the matching `Halyard.JSONValue`.
+    /// boundaries don't leak into the user-visible text. The arguments
+    /// are read by `Gemma4ArgumentReader`.
     struct Gemma4ToolCallStreamParser {
         // MARK: Internal
 
@@ -95,7 +90,6 @@
 
         private static let startMarker = "<|tool_call>"
         private static let endMarker = "<tool_call|>"
-        private static let stringEscape = "<|\"|>"
 
         private var buffer = ""
         private var insideToolCall = false
@@ -116,125 +110,15 @@
             guard !name.isEmpty else {
                 return nil
             }
-            guard let closeIdx = Self.matchingClose(in: trimmed, openIdx: braceIdx) else {
+            var reader = Gemma4ArgumentReader(trimmed[braceIdx...])
+            guard let arguments = reader.object() else {
                 return nil
             }
-            let argsStart = trimmed.index(after: braceIdx)
-            let argsStr = String(trimmed[argsStart..<closeIdx])
-            let arguments = Self.parseArgs(argsStr)
             return Halyard.ToolCall(
                 id: UUID().uuidString,
                 name: name,
                 arguments: .object(arguments)
             )
-        }
-
-        private static func matchingClose(
-            in text: String,
-            openIdx: String.Index
-        ) -> String.Index? {
-            var depth = 1
-            var idx = text.index(after: openIdx)
-            while idx < text.endIndex {
-                switch text[idx] {
-                case "{": depth += 1
-                case "}":
-                    depth -= 1
-                    if depth == 0 {
-                        return idx
-                    }
-                default: break
-                }
-                idx = text.index(after: idx)
-            }
-            return nil
-        }
-
-        private static func parseArgs(_ argsStr: String) -> [String: Halyard.JSONValue] {
-            var result: [String: Halyard.JSONValue] = [:]
-            for pair in Self.splitTopLevel(argsStr, by: ",") {
-                let trimmed = pair.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard let colonIdx = trimmed.firstIndex(of: ":") else {
-                    continue
-                }
-                let key = String(trimmed[..<colonIdx])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !key.isEmpty else {
-                    continue
-                }
-                let valueStr = String(trimmed[trimmed.index(after: colonIdx)...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                result[key] = Self.parseValue(valueStr)
-            }
-            return result
-        }
-
-        private static func parseValue(_ raw: String) -> Halyard.JSONValue {
-            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            if value.hasPrefix(Self.stringEscape),
-               value.hasSuffix(Self.stringEscape),
-               value.count >= 2 * Self.stringEscape.count {
-                let start = value.index(value.startIndex, offsetBy: Self.stringEscape.count)
-                let end = value.index(value.endIndex, offsetBy: -Self.stringEscape.count)
-                return .string(String(value[start..<end]))
-            }
-            if value == "true" {
-                return .bool(true)
-            }
-            if value == "false" {
-                return .bool(false)
-            }
-            if value == "null" {
-                return .null
-            }
-            if let int = Int64(value) {
-                return .integer(int)
-            }
-            if let double = Double(value) {
-                return .number(double)
-            }
-            return .string(value)
-        }
-
-        /// Split `s` on `delimiter` while respecting brace depth and
-        /// `<|"|>`-quoted regions. Used to break the args body into
-        /// `key:value` chunks even when string values contain commas.
-        private static func splitTopLevel(_ source: String, by delimiter: Character) -> [String] {
-            var result: [String] = []
-            var current = ""
-            var braceDepth = 0
-            var inString = false
-            var idx = source.startIndex
-            while idx < source.endIndex {
-                let remaining = source[idx...]
-                if remaining.hasPrefix(Self.stringEscape) {
-                    inString.toggle()
-                    current.append(Self.stringEscape)
-                    idx = source.index(idx, offsetBy: Self.stringEscape.count)
-                    continue
-                }
-                let char = source[idx]
-                if !inString {
-                    if char == "{" {
-                        braceDepth += 1
-                    }
-                    if char == "}" {
-                        braceDepth -= 1
-                    }
-                    if char == delimiter, braceDepth == 0 {
-                        result.append(current)
-                        current = ""
-                        idx = source.index(after: idx)
-                        continue
-                    }
-                }
-                current.append(char)
-                idx = source.index(after: idx)
-            }
-            if !current.isEmpty {
-                result.append(current)
-            }
-            return result
         }
     }
 #endif
