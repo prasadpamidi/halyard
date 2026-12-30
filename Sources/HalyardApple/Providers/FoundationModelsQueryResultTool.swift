@@ -106,17 +106,17 @@
             ].joined(separator: "|")
             // An answer that only says the day isn't there has no figures to
             // point back to.
-            let isOneTurn = isOneTurn && !self.lacksRows(input.question, form: form)
+            let canPointBack = isOneTurn && !self.lacksRows(input.question, form: form)
             if let answer = await self.given.answer(to: key) {
                 return Output(
-                    answer: isOneTurn
+                    answer: canPointBack
                         ? Self.alreadyGiven
                         : "Asked before, with the same answer. Reply to the user with it now: " + answer
                 )
             }
             let answer = try await self.answer(input.question, form: form)
             let new = await self.given.keep(answer, for: key, id: id)
-            return Output(answer: isOneTurn ? new ?? Self.alreadyGiven : answer)
+            return Output(answer: canPointBack ? new ?? Self.alreadyGiven : answer)
         }
 
         // MARK: Internal
