@@ -75,6 +75,7 @@ struct QueryResultToolTests {
         #expect(await store.newestId(savedSince: start) == "second")
         await store.save("a", id: "first")
         #expect(await store.newestId(savedSince: start) == "first")
+        #expect(await store.ids(savedSince: start) == ["first", "second"])
         #expect(await store.newestId(savedSince: Date().addingTimeInterval(60)) == nil)
     }
 

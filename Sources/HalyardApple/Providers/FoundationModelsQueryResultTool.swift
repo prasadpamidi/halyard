@@ -100,13 +100,14 @@
             guard let form = TableQueryForm(result, timeZone: self.timeZone) else {
                 throw TableQueryError.noTables(id)
             }
+            let others = isOneTurn ? await self.others(than: id, question: input.question, form: form) : []
             let key = [
-                id, input.question.lowercased(), self.userMessage ?? "",
+                id, String(others.count), input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
             // An answer that only says the day isn't there has no figures to
             // point back to.
-            let canPointBack = isOneTurn && !self.lacksRows(input.question, form: form)
+            let canPointBack = isOneTurn && !self.lacksRows(input.question, form: form, others: others)
             if let answer = await self.given.answer(to: key) {
                 return Output(
                     answer: canPointBack
@@ -114,7 +115,7 @@
                         : "Asked before, with the same answer. Reply to the user with it now: " + answer
                 )
             }
-            let answer = try await self.answer(input.question, form: form)
+            let answer = try await self.answer(input.question, form: form, others: others)
             let new = await self.given.keep(answer, for: key, id: id)
             return Output(answer: canPointBack ? new ?? Self.alreadyGiven : answer)
         }
@@ -148,8 +149,9 @@
             return best.key != .english && best.value > 0.7
         }
 
-        /// Answers `question` from `form`.
-        func answer(_ question: String, form: TableQueryForm) async throws -> String {
+        /// Answers `question` from `form`, and from `others` for a time
+        /// `form` has no row for.
+        func answer(_ question: String, form: TableQueryForm, others: [TableQueryForm] = []) async throws -> String {
             var details = self.details(question)
             let namedDays = details.namedDays
             var picked: [String] = []
@@ -161,7 +163,7 @@
                 queryLogger.notice("no column picked, so all are answered: \(error)")
             }
             let columns = self.columns(picked: picked, question: question, form: form)
-            var parts = try [form.answer(columns: columns, details: details)]
+            var parts = try self.answers(form, others: others, columns: columns, details: details)
             if let added = self.addedTimes(question) {
                 // "Days I ate more than 2,500 calories?" was reworded with
                 // "in the last 7 days", and "and the average?" with the
@@ -172,12 +174,6 @@
                     columns: columns,
                     details: limited
                 ))
-            }
-            if let own = self.ownTimes(question, form: form) {
-                var other = details
-                other.times = own
-                // Each figure names its own day, so it can't pass for the user's.
-                try parts.append(form.answer(columns: columns, details: other))
             }
             return ([namedDays].compactMap(\.self) + [parts.joined(separator: "\n")]).joined(separator: " ")
         }
@@ -191,23 +187,57 @@
             return self.read(question).times.flatMap { $0.isEmpty ? nil : $0 }
         }
 
-        /// The times the model asks about when the data has nothing for the
-        /// user's: told there is no row for four weeks ago, it asked for a
-        /// day that is there and was told about four weeks ago again.
-        func ownTimes(_ question: String, form: TableQueryForm) -> [QuestionTime]? {
-            guard let asked = self.details(question).times, !asked.isEmpty, !form.hasRows(in: asked),
-                  let own = self.read(question).times?.filter({ form.hasRows(in: [$0]) }), !own.isEmpty else {
-                return nil
+        /// An answer from each result that has rows for the time asked about.
+        /// The model fetched the latest weight and the one of four weeks
+        /// ago, asked about the first, and was told there is no row for four
+        /// weeks ago.
+        func answers(
+            _ form: TableQueryForm,
+            others: [TableQueryForm],
+            columns: [String],
+            details: QuestionDetails
+        ) throws -> [String] {
+            var here = details
+            var parts: [String] = []
+            for other in others {
+                let found = form.times(here.times ?? [], onlyIn: other, columns: columns)
+                guard !found.isEmpty else {
+                    continue
+                }
+                var there = details
+                there.times = found
+                try parts.append(other.answer(columns: columns, details: there))
+                here.times?.removeAll(where: found.contains)
             }
-            return own
+            // No times left would mean all of them.
+            if parts.isEmpty || here.times?.isEmpty == false {
+                try parts.insert(form.answer(columns: columns, details: here), at: 0)
+            }
+            return parts
         }
 
-        /// Whether the data has nothing for any time that was asked about.
-        func lacksRows(_ question: String, form: TableQueryForm) -> Bool {
+        /// The other results of this turn, newest first, when `form` has no
+        /// row for a time that was asked about.
+        func others(than id: String, question: String, form: TableQueryForm) async -> [TableQueryForm] {
+            guard self.details(question).times?.contains(where: { !form.hasRows(in: [$0]) }) == true else {
+                return []
+            }
+            var others: [TableQueryForm] = []
+            for other in await self.store.ids(savedSince: self.madeAt) where other != id {
+                if let tables = try? await QueryResultTool.tables(of: other, in: self.store),
+                   let form = TableQueryForm(tables, timeZone: self.timeZone) {
+                    others.append(form)
+                }
+            }
+            return others
+        }
+
+        /// Whether there is nothing for any time that was asked about.
+        func lacksRows(_ question: String, form: TableQueryForm, others: [TableQueryForm]) -> Bool {
             guard let asked = self.details(question).times, !asked.isEmpty else {
                 return false
             }
-            return !form.hasRows(in: asked) && self.ownTimes(question, form: form) == nil
+            return ([form] + others).allSatisfy { !$0.hasRows(in: asked) }
         }
 
         /// The model's pick, then the columns the question names outright.

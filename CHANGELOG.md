@@ -14,7 +14,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Fixed
 
 - `MLXProvider` takes the quotes off a string Gemma 4 writes as `"text"` instead of in its own markers. Asked to split a $84.50 dinner, Gemma sent the calculator `"84.50 * 1.15 / 3"` with the quotes, and the calculator refused it. A prompt with an image still goes through mlx-swift-lm's reader, which keeps them.
-- `query_result` on Apple's model no longer says "The answer above already has these figures" when that answer had none. Asked whether weight was up from four weeks ago, with a week of data, the model was told there is no row for that day. It then asked for days that were there and was turned away each time. It now gets the days it names when the user's has no row.
+- `query_result` on Apple's model finds the day in the right result. Asked whether weight was up from four weeks ago, the model fetched the latest weight and that day's, then asked about the latest, and was told there is no row for that day. It now gets the day from the other result of the turn. When no result has it, the tool no longer says "The answer above already has these figures". A `ToolResultStore` can list the results of a turn with `ids(savedSince:)`; the default is none.
 - A memory store that fails no longer ends the run. `RAGMiddleware` logs the error, tells `onRecallFailure` and answers without memories.
 
 ## [0.16.5] - 2026-12-29

@@ -251,6 +251,20 @@ struct TableQueryFormTests {
     }
 
     @Test
+    func aTimeIsFoundInAnotherResultOfTheSameLookup() throws {
+        func form(_ text: String) throws -> TableQueryForm {
+            try #require(ResultTables(text: text).flatMap { TableQueryForm($0) })
+        }
+        let latest = try form(#"{"days":[{"date":"2026-12-29","kg":73.4}]}"#)
+        let before = try form(#"{"days":[{"date":"2026-12-01","kg":73.9}]}"#)
+        let asked: [QuestionTime] = [.day("2026-12-01"), .day("2026-12-29")]
+        #expect(latest.times(asked, onlyIn: before) == [.day("2026-12-01")])
+        #expect(latest.times([.day("2026-11-01")], onlyIn: before).isEmpty)
+        #expect(try latest.times(asked, onlyIn: form(#"{"days":[{"date":"2026-12-01","ml":9}]}"#)).isEmpty)
+        #expect(try latest.times(asked, onlyIn: form(#"{"scales":[{"name":"A","kg":3}]}"#)).isEmpty)
+    }
+
+    @Test
     func aTimeIsNotDroppedSilentlyWhenTheDataHasNoDates() throws {
         let shops = try #require(ResultTables(text: #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#))
         let answer = try #require(TableQueryForm(shops)).answer(

@@ -131,6 +131,18 @@ public struct TableQueryForm: Sendable {
         }
     }
 
+    /// The `times` this data has no row for and `other` has, when `other`
+    /// has the same columns: the same lookup, made for other days.
+    ///
+    /// - Parameter columns: The columns that matter, or all when empty.
+    public func times(_ times: [QuestionTime], onlyIn other: TableQueryForm, columns: [String] = []) -> [QuestionTime] {
+        guard Set(columns.isEmpty ? self.columns : columns).isSubset(of: other.columns),
+              other.tables.allSatisfy({ $0.dateColumn != nil }) else {
+            return []
+        }
+        return times.filter { !self.hasRows(in: [$0]) && other.hasRows(in: [$0]) }
+    }
+
     // MARK: Private
 
     /// Words for a figure rather than for what was measured: "protein in
