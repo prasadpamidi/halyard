@@ -111,7 +111,7 @@
             /// The library must hand Gemma 4's calls on as text. If it reads
             /// them first, the reader tested here never sees them.
             func testTheLibraryLeavesTheCallAlone() throws {
-                let entry = MLXModelCatalog.gemma4E4BInstruct4bit
+                let entry = MLXModelCapabilities.gemma4E4BInstruct4bit
                 let processor = try ToolCallProcessor(format: XCTUnwrap(entry.formatLeavingCallsUnread))
                 let reply = #"One moment. <|tool_call>call:calculator{expression: "84.50 * 1.15 / 3"}<tool_call|>"#
                 // A character at a time, the hardest way to split it.
