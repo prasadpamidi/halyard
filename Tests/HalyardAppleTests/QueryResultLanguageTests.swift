@@ -42,29 +42,14 @@
             XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
-        /// The model fetched the latest weight and the one of four weeks ago,
-        /// then asked about the latest. Runs no model.
-        func testADayIsFoundInAnotherResultOfTheTurn() async throws {
-            func form(_ text: String) throws -> TableQueryForm {
-                try XCTUnwrap(ResultTables(text: text).flatMap { TableQueryForm($0) })
-            }
-            let latest = #"{"days":[{"date":"2026-12-20","kg":73.4}]}"#
-            let before = #"{"days":[{"date":"2026-11-22","kg":73.9}]}"#
-            let store = InMemoryToolResultStore()
-            let tool = self.tool("Is my weight up from four weeks ago?", store: store)
-            await store.save(latest, id: "result-0a0a0a0a")
-            let alone = await tool.others(than: "result-0a0a0a0a", question: "kg", form: try form(latest))
-            XCTAssertTrue(alone.isEmpty)
-            XCTAssertTrue(tool.lacksRows("kg", form: try form(latest), others: alone))
-            await store.save(before, id: "result-0b0b0b0b")
-            let others = await tool.others(than: "result-0a0a0a0a", question: "kg", form: try form(latest))
-            XCTAssertEqual(others.count, 1)
-            XCTAssertFalse(tool.lacksRows("kg", form: try form(latest), others: others))
-            let details = tool.details("kg")
-            let answer = try tool.answers(form(latest), others: others, columns: ["kg"], details: details)
-            XCTAssertEqual(answer.count, 1)
-            XCTAssertTrue(answer[0].contains("73.9"), answer[0])
-            XCTAssertFalse(answer[0].contains("no row"), answer[0])
+        /// "The answer above already has these figures" was said of an
+        /// answer that only told there is no row for the day.
+        func testAnAnswerWithoutTheDayHasNoFigures() throws {
+            let text = #"{"days":[{"date":"2026-12-14","kg":73.5},{"date":"2026-12-20","kg":73.4}]}"#
+            let form = try XCTUnwrap(ResultTables(text: text).flatMap { TableQueryForm($0) })
+            XCTAssertTrue(self.tool("Is my weight up from four weeks ago?").lacksRows("kg for 2026-12-14", form: form))
+            XCTAssertFalse(self.tool("What was my weight on 2026-12-20?").lacksRows("kg", form: form))
+            XCTAssertFalse(self.tool("What is my weight?").lacksRows("kg", form: form))
         }
 
         /// The model asked for a week's total, then its average, highest and
@@ -106,12 +91,9 @@
 
         // MARK: Private
 
-        private func tool(
-            _ userMessage: String? = nil,
-            store: any ToolResultStore = InMemoryToolResultStore.shared
-        ) -> FoundationModelsQueryResultTool {
+        private func tool(_ userMessage: String? = nil) -> FoundationModelsQueryResultTool {
             FoundationModelsQueryResultTool(
-                store: store, userMessage: userMessage, timeZone: QueryFormEval.timeZone, now: { QueryFormEval.now }
+                userMessage: userMessage, timeZone: QueryFormEval.timeZone, now: { QueryFormEval.now }
             )
         }
     }

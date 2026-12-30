@@ -244,7 +244,7 @@ public struct TableQuery: Sendable, Equatable, Codable {
         }
         let span = table.span(of: table.rows, timeZone: timeZone) ?? "no dates"
         guard !found.isEmpty else {
-            return TableAnswer(text: "There is no row for \(day). The data covers \(span).", value: nil)
+            return TableAnswer(text: "This result has no row for \(day). It covers \(span).", value: nil)
         }
         let when = "\(TableDay.isMonth(day) ? "in" : "on") \(day)"
         let values = found.compactMap { $0[column.name] }

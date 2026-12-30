@@ -171,18 +171,11 @@ public protocol ToolResultStore: Sendable {
     /// The id of the result saved last, if that was after `date`. For a
     /// model that asks for "latest" or makes an id up. `nil` by default.
     func newestId(savedSince date: Date) async -> String?
-    /// The ids of the results saved after `date`, newest first. For a day
-    /// the model looks for in the wrong one of them. Empty by default.
-    func ids(savedSince date: Date) async -> [String]
 }
 
 extension ToolResultStore {
     public func newestId(savedSince _: Date) async -> String? {
         nil
-    }
-
-    public func ids(savedSince _: Date) async -> [String] {
-        []
     }
 }
 
@@ -207,7 +200,7 @@ public actor InMemoryToolResultStore: ToolResultStore {
     public static let shared = InMemoryToolResultStore()
 
     public func save(_ text: String, id: String) {
-        self.savedAt[id] = Date()
+        self.lastSaved = Date()
         guard self.texts[id] == nil else {
             // Same id means same content; refresh its age.
             self.order.removeAll { $0 == id }
@@ -220,7 +213,6 @@ public actor InMemoryToolResultStore: ToolResultStore {
         while self.used > self.capacity, self.order.count > 1 {
             let oldest = self.order.removeFirst()
             self.used -= self.texts.removeValue(forKey: oldest)?.count ?? 0
-            self.savedAt[oldest] = nil
         }
     }
 
@@ -239,18 +231,13 @@ public actor InMemoryToolResultStore: ToolResultStore {
 
     /// `async` so that it is chosen over the protocol's default.
     public func newestId(savedSince date: Date) async -> String? {
-        await self.ids(savedSince: date).first
-    }
-
-    /// `async` so that it is chosen over the protocol's default.
-    public func ids(savedSince date: Date) async -> [String] {
-        self.order.reversed().filter { self.savedAt[$0].map { $0 >= date } ?? false }
+        self.lastSaved >= date ? self.order.last : nil
     }
 
     // MARK: Private
 
     private let capacity: Int
-    private var savedAt: [String: Date] = [:]
+    private var lastSaved = Date.distantPast
     private var texts: [String: String] = [:]
     private var order: [String] = []
     private var used = 0

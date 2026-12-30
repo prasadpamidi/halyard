@@ -69,7 +69,7 @@ struct TableQueryTests {
             #expect(answer.text == "revenue in 2026-08: 19,750.")
         }
         let none = try TableQuery(column: "revenue", operation: .valueOnDate, date: "2026-03-01").answer(from: tables)
-        #expect(none.value == nil && none.text.hasPrefix("There is no row for 2026-03-01."))
+        #expect(none.value == nil && none.text.hasPrefix("This result has no row for 2026-03-01."))
 
         func total(from first: String, to last: String) throws -> Double? {
             try TableQuery(column: "revenue", operation: .total, span: .init(first: first, last: last))
@@ -123,7 +123,7 @@ struct TableQueryTests {
         let answer = try TableQuery(column: "total_ml", operation: .valueOnDate, date: "2026-12-01")
             .answer(from: Self.tables())
         #expect(answer.value == nil)
-        #expect(answer.text == "There is no row for 2026-12-01. The data covers 2026-12-14 to 2026-12-20.")
+        #expect(answer.text == "This result has no row for 2026-12-01. It covers 2026-12-14 to 2026-12-20.")
     }
 }
 
@@ -195,7 +195,7 @@ struct TableQueryFormTests {
         let day = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-12-14")]))
         #expect(day == "hydration.total_ml on 2026-12-14: 2,100.")
         let missing = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-10-01")]))
-        #expect(missing.hasPrefix("There is no row for 2026-10-01."))
+        #expect(missing.hasPrefix("This result has no row for 2026-10-01."))
     }
 
     @Test
@@ -248,20 +248,6 @@ struct TableQueryFormTests {
         #expect(try #require(ResultTables(text: months).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
         let undated = #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#
         #expect(try #require(ResultTables(text: undated).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
-    }
-
-    @Test
-    func aTimeIsFoundInAnotherResultOfTheSameLookup() throws {
-        func form(_ text: String) throws -> TableQueryForm {
-            try #require(ResultTables(text: text).flatMap { TableQueryForm($0) })
-        }
-        let latest = try form(#"{"days":[{"date":"2026-12-29","kg":73.4}]}"#)
-        let before = try form(#"{"days":[{"date":"2026-12-01","kg":73.9}]}"#)
-        let asked: [QuestionTime] = [.day("2026-12-01"), .day("2026-12-29")]
-        #expect(latest.times(asked, onlyIn: before) == [.day("2026-12-01")])
-        #expect(latest.times([.day("2026-11-01")], onlyIn: before).isEmpty)
-        #expect(try latest.times(asked, onlyIn: form(#"{"days":[{"date":"2026-12-01","ml":9}]}"#)).isEmpty)
-        #expect(try latest.times(asked, onlyIn: form(#"{"scales":[{"name":"A","kg":3}]}"#)).isEmpty)
     }
 
     @Test
