@@ -25,22 +25,20 @@
             }
 
             func testParsesMixedArgumentTypes() {
-                var parser = Gemma4ToolCallStreamParser()
-                let events = parser.process(
-                    #"<|tool_call>call:set{name:<|"|>x<|"|>,count:42,enabled:true,ratio:1.5,nada:null}<tool_call|>"#
+                let tool = ToolDefinition(
+                    name: "set",
+                    description: "Sets something.",
+                    inputSchema: .object(
+                        properties: [
+                            "name": .string(), "count": .integer(), "enabled": .boolean(), "ratio": .number()
+                        ],
+                        required: []
+                    )
                 )
-                guard case let .toolCall(call) = events.last else {
-                    XCTFail("expected toolCall, got \(events)")
-                    return
-                }
-                XCTAssertEqual(call.name, "set")
-                XCTAssertEqual(call.arguments, .object([
-                    "name": .string("x"),
-                    "count": .integer(42),
-                    "enabled": .bool(true),
-                    "ratio": .number(1.5),
-                    "nada": .null
-                ]))
+                XCTAssertEqual(
+                    Self.arguments(#"set{name:<|"|>x<|"|>,count:42,enabled:true,ratio:1.5}"#, tools: [tool]),
+                    ["name": .string("x"), "count": .integer(42), "enabled": .bool(true), "ratio": .number(1.5)]
+                )
             }
 
             // MARK: - Quotes
@@ -51,16 +49,16 @@
                     ["expression": .string("84.50 * 1.15 / 3")]
                 )
                 XCTAssertEqual(
-                    Self.arguments(#"add{title:"Call \"Sam\", then {rest}",count:2,"done":"no"}"#),
-                    ["title": .string(#"Call "Sam", then {rest}"#), "count": .integer(2), "done": .string("no")]
+                    Self.arguments(#"add{title:"Call \"Sam\", then {rest}",done:"no"}"#),
+                    ["title": .string(#"Call "Sam", then {rest}"#), "done": .string("no")]
                 )
                 XCTAssertEqual(Self.arguments(#"open{path:"C:\work"}"#), ["path": .string(#"C:\work"#)])
             }
 
             func testQuotesBetweenMarkersStay() {
                 XCTAssertEqual(
-                    Self.arguments(#"find{text:<|"|>"exact words", {x}<|"|>,limit:3}"#),
-                    ["text": .string(#""exact words", {x}"#), "limit": .integer(3)]
+                    Self.arguments(#"find{text:<|"|>"exact words", {x}<|"|>,in:"notes"}"#),
+                    ["text": .string(#""exact words", {x}"#), "in": .string("notes")]
                 )
             }
 
@@ -80,6 +78,30 @@
                         "no": .array([])
                     ]
                 )
+            }
+
+            /// The tool's own definition decides what a value is.
+            func testValuesGetTheTypesTheToolDeclares() {
+                XCTAssertEqual(
+                    Self.arguments(#"add{zip:0150,note:true,count:"3",size:<|"|>4<|"|>,code:"0150"}"#, tools: [Self.addTool]),
+                    [
+                        "zip": .string("0150"),
+                        "note": .string("true"),
+                        "count": .integer(3),
+                        "size": .integer(4),
+                        "code": .string("0150")
+                    ]
+                )
+            }
+
+            func testACallMissingOnlyItsEndMarkerIsRead() {
+                var parser = Gemma4ToolCallStreamParser()
+                XCTAssertTrue(parser.process(#"<|tool_call>call:open{path:"a"}"#).isEmpty)
+                guard case let .toolCall(call) = parser.flush().first else {
+                    XCTFail("expected toolCall")
+                    return
+                }
+                XCTAssertEqual(call.arguments, .object(["path": .string("a")]))
             }
 
             func testACallWithoutArguments() {
@@ -195,8 +217,23 @@
 
             // MARK: - Helpers
 
-            private static func arguments(_ call: String) -> [String: Halyard.JSONValue]? {
-                var parser = Gemma4ToolCallStreamParser()
+            private static let addTool = ToolDefinition(
+                name: "add",
+                description: "Adds something.",
+                inputSchema: .object(
+                    properties: [
+                        "zip": .string(), "note": .string(), "code": .string(),
+                        "count": .integer(), "size": .integer()
+                    ],
+                    required: []
+                )
+            )
+
+            private static func arguments(
+                _ call: String,
+                tools: [ToolDefinition] = []
+            ) -> [String: Halyard.JSONValue]? {
+                var parser = Gemma4ToolCallStreamParser(tools: MLXToolBridge.toolSpecs(fromDefinitions: tools))
                 guard case let .toolCall(call) = parser.process("<|tool_call>call:\(call)<tool_call|>").first,
                       case let .object(arguments) = call.arguments
                 else {

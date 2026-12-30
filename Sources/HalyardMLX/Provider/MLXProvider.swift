@@ -616,6 +616,7 @@
                     }
                 try await self.consume(
                     generation: generation,
+                    tools: toolsForModel,
                     continuation: continuation,
                     reusedPromptTokens: nil
                 )
@@ -637,6 +638,7 @@
             do {
                 try await self.consume(
                     generation: generation,
+                    tools: toolsForModel,
                     continuation: continuation,
                     reusedPromptTokens: checkout?.value.reused
                 )
@@ -673,6 +675,7 @@
         /// text. Currently covered: Gemma 4, Llama 3.x.
         private func consume(
             generation: AsyncStream<Generation>,
+            tools: [ToolDefinition],
             continuation: AsyncThrowingStream<ProviderEvent, any Error>.Continuation,
             reusedPromptTokens: Int?
         ) async throws {
@@ -682,7 +685,7 @@
             var pendingToolCalls: [Halyard.ToolCall] = []
             var gemma4Parser: Gemma4ToolCallStreamParser? =
                 self.modelCapabilities.usesGemma4ToolFormat
-                    ? Gemma4ToolCallStreamParser()
+                    ? Gemma4ToolCallStreamParser(tools: MLXToolBridge.toolSpecs(fromDefinitions: tools))
                     : nil
             var llama3Parser: Llama3ToolCallStreamParser? =
                 self.modelCapabilities.usesLlama3ToolFormat

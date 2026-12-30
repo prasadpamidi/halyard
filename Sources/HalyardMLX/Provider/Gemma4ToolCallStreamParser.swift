@@ -1,6 +1,7 @@
 #if HALYARD_MLX
     import Foundation
     import Halyard
+    import MLXLMCommon
 
     // MARK: - Gemma4ToolCallStreamParser
 
@@ -14,17 +15,26 @@
     /// }<tool_call|>
     /// ```
     ///
-    /// `mlx-swift-lm` has a reader for this format, but it keeps the quotes
-    /// of a string the model wrote as `"text"`, so a tool got a value that
-    /// was never meant. `MLXProvider` has the library leave Gemma 4's calls
-    /// alone and pulls them out of the raw `.chunk` stream here.
+    /// Sometimes the model writes a string as `"text"` instead of in its
+    /// `<|"|>` markers. `mlx-swift-lm`'s reader then keeps the quotes as part
+    /// of the value, and the tool gets text nobody meant. Once it has read
+    /// the call, those quotes can't be told from ones the model wanted. So
+    /// `MLXProvider` has the library leave Gemma 4's calls in the `.chunk`
+    /// stream. This parser finds them there, puts such a string in markers,
+    /// and gives the call to the library's reader, which knows the types the
+    /// tools declare.
     ///
     /// The parser is a small two-state machine over text chunks. It
     /// holds back any trailing prefix that could be the start of a
     /// `<|tool_call>` marker so partial markers split across chunk
-    /// boundaries don't leak into the user-visible text. The arguments
-    /// are read by `Gemma4ArgumentReader`.
+    /// boundaries don't leak into the user-visible text.
     struct Gemma4ToolCallStreamParser {
+        // MARK: Lifecycle
+
+        init(tools: [ToolSpec]? = nil) {
+            self.tools = tools
+        }
+
         // MARK: Internal
 
         enum Event {
@@ -44,7 +54,7 @@
                     let interior = String(self.buffer[..<endRange.lowerBound])
                     self.buffer.removeSubrange(self.buffer.startIndex..<endRange.upperBound)
                     self.insideToolCall = false
-                    if let call = Self.parseInterior(interior) {
+                    if let call = self.call(from: interior) {
                         events.append(.toolCall(call))
                     }
                 } else {
@@ -75,8 +85,11 @@
         mutating func flush() -> [Event] {
             var events: [Event] = []
             if self.insideToolCall {
-                // Incomplete tool call at end of stream — drop the
-                // partial buffer rather than try to parse half a call.
+                // The model can stop right after the closing brace. Half a
+                // call has no closing brace, and is dropped.
+                if let call = self.call(from: self.buffer) {
+                    events.append(.toolCall(call))
+                }
                 self.buffer = ""
                 self.insideToolCall = false
             } else if !self.buffer.isEmpty {
@@ -91,34 +104,79 @@
         private static let startMarker = "<|tool_call>"
         private static let endMarker = "<tool_call|>"
 
+        private static let stringMarker = "<|\"|>"
+
+        private let tools: [ToolSpec]?
         private var buffer = ""
         private var insideToolCall = false
 
-        // MARK: Interior parser
+        /// Puts each argument written as one ordinary JSON string in Gemma's
+        /// markers. Everything else stays as written. Strings inside a list or
+        /// an object stay too: the library reads those as JSON.
+        private static func markingQuotedStrings(in call: String) -> String {
+            var result = ""
+            var rest = call[...]
+            var depth = 0
+            while let character = rest.first {
+                if let string = self.markedString(startingAt: rest) {
+                    result += string
+                    rest = rest[string.endIndex...]
+                } else if character == "\"", let string = self.quotedString(startingAt: rest) {
+                    rest = rest[string.endIndex...]
+                    let isWholeArgument = depth == 1
+                        && result.last { !$0.isWhitespace } == ":"
+                        && rest.first { !$0.isWhitespace }.map { ",}".contains($0) } == true
+                    result += isWholeArgument ? self.marking(string) : String(string)
+                } else {
+                    if "{[".contains(character) {
+                        depth += 1
+                    } else if "}]".contains(character) {
+                        depth -= 1
+                    }
+                    result.append(character)
+                    rest.removeFirst()
+                }
+            }
+            return result
+        }
 
-        private static func parseInterior(_ interior: String) -> Halyard.ToolCall? {
-            var trimmed = interior.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmed.hasPrefix("call:") else {
+        /// The text up to and including the closing marker.
+        private static func markedString(startingAt text: Substring) -> Substring? {
+            guard text.hasPrefix(self.stringMarker),
+                  let end = text.dropFirst(self.stringMarker.count).range(of: self.stringMarker) else {
                 return nil
             }
-            trimmed.removeFirst("call:".count)
-            guard let braceIdx = trimmed.firstIndex(of: "{") else {
-                return nil
+            return text[..<end.upperBound]
+        }
+
+        /// The text up to and including the closing quote.
+        private static func quotedString(startingAt text: Substring) -> Substring? {
+            var isEscaped = false
+            for index in text.indices.dropFirst() {
+                if isEscaped {
+                    isEscaped = false
+                } else if text[index] == "\\" {
+                    isEscaped = true
+                } else if text[index] == "\"" {
+                    return text[...index]
+                }
             }
-            let name = String(trimmed[..<braceIdx])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else {
-                return nil
-            }
-            var reader = Gemma4ArgumentReader(trimmed[braceIdx...])
-            guard let arguments = reader.object() else {
-                return nil
-            }
-            return Halyard.ToolCall(
-                id: UUID().uuidString,
-                name: name,
-                arguments: .object(arguments)
-            )
+            return nil
+        }
+
+        /// A string JSON can't read, such as one with a line break or a stray
+        /// backslash in it, still loses its quotes.
+        private static func marking(_ string: Substring) -> String {
+            let text = (try? JSONDecoder().decode(String.self, from: Data(string.utf8)))
+                ?? String(string.dropFirst().dropLast())
+            return self.stringMarker + text + self.stringMarker
+        }
+
+        private func call(from interior: String) -> Halyard.ToolCall? {
+            let call = Self.startMarker + Self.markingQuotedStrings(in: interior) + Self.endMarker
+            return ToolCallFormat.gemma4.createParser()
+                .parse(content: call, tools: self.tools)
+                .map(MLXToolBridge.halyardToolCall(from:))
         }
     }
 #endif
