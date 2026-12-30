@@ -42,6 +42,16 @@
             XCTAssertNil(self.tool().addedTimes("average water yesterday"))
         }
 
+        /// "The answer above already has these figures" was said of an
+        /// answer that only told there is no row for the day.
+        func testAnAnswerWithoutTheDayHasNoFigures() throws {
+            let text = #"{"days":[{"date":"2026-12-14","kg":73.5},{"date":"2026-12-20","kg":73.4}]}"#
+            let form = try XCTUnwrap(ResultTables(text: text).flatMap { TableQueryForm($0) })
+            XCTAssertTrue(self.tool("Is my weight up from four weeks ago?").lacksRows("kg for 2026-12-14", form: form))
+            XCTAssertFalse(self.tool("What was my weight on 2026-12-20?").lacksRows("kg", form: form))
+            XCTAssertFalse(self.tool("What is my weight?").lacksRows("kg", form: form))
+        }
+
         /// The model asked for a week's total, then its average, highest and
         /// lowest, and got all of them each time.
         func testFiguresTheTurnHasAreNotGivenTwice() async {

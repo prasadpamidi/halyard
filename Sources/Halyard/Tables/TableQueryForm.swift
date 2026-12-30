@@ -112,6 +112,25 @@ public struct TableQueryForm: Sendable {
         }.joined(separator: "\n")
     }
 
+    /// Whether the data has a row in any of `times`. Data without dates
+    /// counts, because an answer then covers all of it.
+    public func hasRows(in times: [QuestionTime]) -> Bool {
+        times.contains { time in
+            self.tables.contains { table in
+                guard table.dateColumn != nil else {
+                    return true
+                }
+                if case let .day(day) = time {
+                    let days = table.rows.compactMap { table.day(of: $0, timeZone: self.timeZone) }
+                    // Rows for a whole month answer for its days.
+                    return days.contains(day) || days.contains(String(day.prefix(7)))
+                }
+                let query = Self.query("", .total, over: time)
+                return (try? query.rowsInScope(of: table, timeZone: self.timeZone).0.isEmpty) == false
+            }
+        }
+    }
+
     // MARK: Private
 
     /// Words for a figure rather than for what was measured: "protein in

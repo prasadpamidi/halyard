@@ -104,16 +104,19 @@
                 id, input.question.lowercased(), self.userMessage ?? "",
                 self.now().formatted(.iso8601.year().month().day()),
             ].joined(separator: "|")
+            // An answer that only says the day isn't there has no figures to
+            // point back to.
+            let canPointBack = isOneTurn && !self.lacksRows(input.question, form: form)
             if let answer = await self.given.answer(to: key) {
                 return Output(
-                    answer: isOneTurn
+                    answer: canPointBack
                         ? Self.alreadyGiven
                         : "Asked before, with the same answer. Reply to the user with it now: " + answer
                 )
             }
             let answer = try await self.answer(input.question, form: form)
             let new = await self.given.keep(answer, for: key, id: id)
-            return Output(answer: isOneTurn ? new ?? Self.alreadyGiven : answer)
+            return Output(answer: canPointBack ? new ?? Self.alreadyGiven : answer)
         }
 
         // MARK: Internal
@@ -180,6 +183,14 @@
                 return nil
             }
             return self.read(question).times.flatMap { $0.isEmpty ? nil : $0 }
+        }
+
+        /// Whether the data has nothing for any time that was asked about.
+        func lacksRows(_ question: String, form: TableQueryForm) -> Bool {
+            guard let asked = self.details(question).times, !asked.isEmpty else {
+                return false
+            }
+            return !form.hasRows(in: asked)
         }
 
         /// The model's pick, then the columns the question names outright.

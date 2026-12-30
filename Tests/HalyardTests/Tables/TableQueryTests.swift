@@ -69,7 +69,7 @@ struct TableQueryTests {
             #expect(answer.text == "revenue in 2026-08: 19,750.")
         }
         let none = try TableQuery(column: "revenue", operation: .valueOnDate, date: "2026-03-01").answer(from: tables)
-        #expect(none.value == nil && none.text.hasPrefix("There is no row for 2026-03-01."))
+        #expect(none.value == nil && none.text.hasPrefix("This result has no row for 2026-03-01."))
 
         func total(from first: String, to last: String) throws -> Double? {
             try TableQuery(column: "revenue", operation: .total, span: .init(first: first, last: last))
@@ -123,7 +123,7 @@ struct TableQueryTests {
         let answer = try TableQuery(column: "total_ml", operation: .valueOnDate, date: "2026-12-01")
             .answer(from: Self.tables())
         #expect(answer.value == nil)
-        #expect(answer.text == "There is no row for 2026-12-01. The data covers 2026-12-14 to 2026-12-20.")
+        #expect(answer.text == "This result has no row for 2026-12-01. It covers 2026-12-14 to 2026-12-20.")
     }
 }
 
@@ -195,7 +195,7 @@ struct TableQueryFormTests {
         let day = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-12-14")]))
         #expect(day == "hydration.total_ml on 2026-12-14: 2,100.")
         let missing = try form.answer(columns: ["hydration.total_ml"], details: .init(times: [.day("2026-10-01")]))
-        #expect(missing.hasPrefix("There is no row for 2026-10-01."))
+        #expect(missing.hasPrefix("This result has no row for 2026-10-01."))
     }
 
     @Test
@@ -232,6 +232,22 @@ struct TableQueryFormTests {
         #expect(!QuestionDetails(reading: "How much did I drink?").mentionsGoal)
         // Two readiness figures and no goal beside them.
         #expect(try !form.answer(columns: ["readiness.score"], details: yesterday).contains("below"))
+    }
+
+    @Test
+    func aFormKnowsWhichTimesItHasRowsFor() throws {
+        let text = #"{"days":[{"date":"2026-12-23","kg":73.5},{"date":"2026-12-29","kg":73.4}]}"#
+        let form = try #require(ResultTables(text: text).flatMap { TableQueryForm($0) })
+        #expect(form.hasRows(in: [.day("2026-12-23")]))
+        #expect(!form.hasRows(in: [.day("2026-12-01")]))
+        #expect(form.hasRows(in: [.day("2026-12-01"), .day("2026-12-29")]))
+        #expect(!form.hasRows(in: [.span(from: "2026-12-01", to: "2026-12-07")]))
+        #expect(form.hasRows(in: [.span(from: "2026-12-01", to: "2026-12-23")]))
+        #expect(form.hasRows(in: [.newest(.init(count: 2, unit: .days))]))
+        let months = #"{"months":[{"month":"2026-11","kg":74},{"month":"2026-12","kg":73}]}"#
+        #expect(try #require(ResultTables(text: months).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
+        let undated = #"{"shops":[{"name":"A","staff":3},{"name":"B","staff":5}]}"#
+        #expect(try #require(ResultTables(text: undated).flatMap { TableQueryForm($0) }).hasRows(in: [.day("2026-12-01")]))
     }
 
     @Test
