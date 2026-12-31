@@ -13,6 +13,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- `RunawayGuard` stops a tool that keeps answering the same question with the same data when only the times in it differ. A server that stamps its answers with the moment of the call had the same month fetched three times without the repeats being noticed.
 - `MLXProvider` takes the quotes off a string Gemma 4 writes as `"text"` instead of in its own markers. Asked to split a $84.50 dinner, Gemma sent the calculator `"84.50 * 1.15 / 3"` with the quotes, and the calculator refused it. A prompt with an image still goes through mlx-swift-lm's reader, which keeps them.
 - A memory store that fails no longer ends the run. `RAGMiddleware` logs the error, tells `onRecallFailure` and answers without memories.
 

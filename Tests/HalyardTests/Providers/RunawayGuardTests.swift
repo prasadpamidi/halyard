@@ -314,6 +314,34 @@ struct RunawayGuardTests {
         #expect(progress.mark() == !stops)
     }
 
+    @Test("the same question answered with only a new time of day is a repeat", arguments: [
+        // The month's figures again, stamped with the moment of each call.
+        ("month", "month", "41.5", true),
+        // The same question with a new figure in the answer.
+        ("month", "month", "42.5", false),
+        // Another question. Two hours of a day can hold the same figure.
+        ("month", "week", "41.5", false),
+    ])
+    func repeatedReadsWithTimes(first: String, second: String, figure: String, stops: Bool) {
+        let progress = RunawayGuard.Progress()
+        func read(_ timespan: String, _ figure: String, at time: String) {
+            let text = #"{"result":{"start_date":"2026-12-01T\#(time)+00:00","end_date":"2026-12-30T\#(time)+00:00","#
+                + #""overview":{"average_protein":\#(figure)}}}"#
+            _ = progress.mark()
+            progress.noteResult(
+                ToolCall(id: time, name: "get_insights", arguments: .object(["timespan": .string(timespan)])),
+                result: ToolExecutionResult(output: .object(["text": .string(text)])),
+                isRead: true
+            )
+            progress.markFinished()
+        }
+        read(first, "41.5", at: "09:27:12.640103")
+        read(second, figure, at: "09:28:01.241885")
+        #expect(!progress.isExhausted, "One repeat may be a slip")
+        read(second == first ? first : "quarter", figure == "41.5" ? figure : "43.5", at: "09:28:17.890901")
+        #expect(progress.isExhausted == stops)
+    }
+
     @Test("after an overflow at once, the resends leave out earlier turns' tool results")
     func compactsAfterImmediateOverflow() async throws {
         let provider = MockLLMProvider(scenes: [MockLLMProvider.Scene(.textDelta("fits now"), .messageStop(.endTurn))])

@@ -253,7 +253,10 @@ public struct RunawayGuard: Sendable {
         ///   returning what it returned before adds nothing, and the
         ///   attempt is out of calls at the second repeat: Apple's model
         ///   fetched one week eight times, and asked for figures it had
-        ///   until its reply no longer fit the window. A short output
+        ///   until its reply no longer fit the window. With the same
+        ///   arguments, results that differ only in a time of day are the
+        ///   same: a server that writes the moment of the call into its
+        ///   answer had one month fetched three times. A short output
         ///   doesn't count: a host may call a tool that changes something
         ///   a read, once the user always allows it, and "Added." three
         ///   times is three things added.
@@ -265,8 +268,11 @@ public struct RunawayGuard: Sendable {
             } else {
                 self.succeeded = true
                 let text = isRead ? RunawayGuard.text(of: result.output) : ""
-                if text.count >= Self.shortestRepeat, !self.read[call.name, default: []].insert(text).inserted {
-                    self.repeats += 1
+                if text.count >= Self.shortestRepeat {
+                    let asked = RunawayGuard.text(of: call.arguments) + "\u{1F}" + Self.withoutTimes(text)
+                    let isNew = self.read[call.name, default: []].isDisjoint(with: [text, asked])
+                    self.read[call.name, default: []].formUnion([text, asked])
+                    self.repeats += isNew ? 0 : 1
                 }
             }
         }
@@ -342,6 +348,13 @@ public struct RunawayGuard: Sendable {
 
         private static let mostRepeats = 2
         private static let shortestRepeat = 80
+
+        /// `text` with `2026-12-01T09:30:12.640+00:00` cut to its day.
+        private static func withoutTimes(_ text: String) -> String {
+            text.replacing(
+                /(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/
+            ) { $0.output.1 }
+        }
 
         private let lock = NSLock()
         private let maxToolCalls: Int
