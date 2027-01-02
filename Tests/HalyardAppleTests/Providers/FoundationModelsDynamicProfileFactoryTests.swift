@@ -121,6 +121,34 @@
             XCTAssertEqual(entryKind(history[2]), "response")
         }
 
+        func testRequestKeepsTheCurrentTurnWhateverTheLimit() {
+            let call = ToolCall(
+                id: "weather-1",
+                name: "weather",
+                arguments: .object(["city": .string("Cupertino")])
+            )
+            let transcript = FoundationModelsProvider.buildTranscript(
+                history: [
+                    .user("first"),
+                    .assistant("second"),
+                    .user("Check the weather."),
+                    .assistant("", toolCalls: [call]),
+                    .tool(callId: call.id, text: "Sunny"),
+                ],
+                defaultInstructions: "Be concise.",
+                toolDefinitions: []
+            )
+            let turn = ["prompt", "toolCalls", "toolOutput"]
+
+            for (limit, earlier) in [(0, []), (1, ["response"]), (nil, ["prompt", "response"])] as [(Int?, [String])] {
+                let entries = FoundationModelsDynamicProfileFactory.requestEntries(
+                    from: transcript,
+                    limit: limit
+                )
+                XCTAssertEqual(entries.map(entryKind), earlier + turn)
+            }
+        }
+
         func testInvalidProfileValuesAreRejectedBeforeSessionConstruction() {
             let configurations = [
                 FoundationModelsProfileConfiguration(identifier: ""),

@@ -131,6 +131,26 @@
             return Array(entries[start...])
         }
 
+        /// What the model reads for a request: `limit` earlier entries, then
+        /// the whole current turn. Foundation Models passes the prompt being
+        /// answered to `historyTransform` too, and rejects a request without it.
+        static func requestEntries(
+            from transcript: Transcript,
+            limit: Int?
+        ) -> [Transcript.Entry] {
+            let entries = self.history(from: transcript, limit: nil)
+            guard let turnStart = entries.lastIndex(where: { entry in
+                if case .prompt = entry {
+                    return true
+                }
+                return false
+            }) else {
+                return self.history(from: transcript, limit: limit)
+            }
+            let earlier = Transcript(entries: entries[..<turnStart])
+            return self.history(from: earlier, limit: limit) + entries[turnStart...]
+        }
+
         // MARK: Private
 
         private static func instructions(from transcript: Transcript) -> String? {
@@ -193,7 +213,7 @@
                 .maximumResponseTokens(configuration.maximumResponseTokens)
                 .historyTransform { entries in
                     let transcript = Transcript(entries: entries)
-                    return self.history(from: transcript, limit: configuration.historyLimit)
+                    return self.requestEntries(from: transcript, limit: configuration.historyLimit)
                 }
                 .transcriptErrorHandlingPolicy(policy)
                 .onPrompt { await handler?(.prompt, descriptor) }
