@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.7] - 2027-01-02
+
 ### Fixed
 
 - `Agent.respond(_:as:)` on `FoundationModelsProvider` honours `GenerationOptions.maxTokens` and `temperature`. Both were ignored, so a structured answer that never ended ran until the window was full. A temperature of 0 always picks the likeliest token. `streamStructured(messages:as:)` takes the same options.
