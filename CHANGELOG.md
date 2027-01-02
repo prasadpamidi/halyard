@@ -7,6 +7,11 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- `Agent.respond(_:as:)` on `FoundationModelsProvider` honours `GenerationOptions.maxTokens` and `temperature`. Both were ignored, so a structured answer that never ended ran until the window was full. A temperature of 0 always picks the likeliest token. `streamStructured(messages:as:)` takes the same options.
+- `Agent.respond(_:as:)` no longer writes the start of each answer to the log, only its length. Answers can hold what the user said about their health.
+
 ## [0.16.6] - 2027-01-01
 
 ### Added
