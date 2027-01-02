@@ -122,6 +122,7 @@
                         provider: fmProvider,
                         messages: providerMessages,
                         type: type,
+                        options: self.config.generationOptions,
                         state: &state,
                         continuation: continuation
                     )
@@ -154,12 +155,9 @@
                     } else {
                         Self.encodeFinal(final)
                     }
-                let preview = text.count > 200
-                    ? String(text.prefix(200)) + "…(\(text.count) chars)"
-                    : text
                 let shape = transcriptText == nil ? "json" : "prose"
                 structuredLogger.info(
-                    "[respond] persist-transcript thread=\(state.threadId) shape=\(shape) text=\"\(preview)\""
+                    "[respond] persist-transcript thread=\(state.threadId) shape=\(shape) chars=\(text.count)"
                 )
                 state.messages.append(.assistant(text))
             }
@@ -191,11 +189,12 @@
             provider: FoundationModelsProvider,
             messages: [Message],
             type: Content.Type,
+            options: Halyard.GenerationOptions,
             state: inout AgentState,
             continuation: AsyncThrowingStream<StructuredResponseEvent<Content>, any Error>.Continuation
         ) async throws -> Content? where Content.PartiallyGenerated: Sendable {
             var finalContent: Content?
-            for try await event in provider.streamStructured(messages: messages, as: type) {
+            for try await event in provider.streamStructured(messages: messages, as: type, options: options) {
                 switch event {
                 case .partial:
                     continuation.yield(event)

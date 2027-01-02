@@ -55,6 +55,38 @@
             )
         }
 
+        func testStructuredOptionsReachTheModel() {
+            let steady = FoundationModelsProvider.structuredOptions(
+                for: Halyard.GenerationOptions(temperature: 0, maxTokens: 150)
+            )
+            XCTAssertEqual(
+                steady,
+                FoundationModels.GenerationOptions(sampling: .greedy, maximumResponseTokens: 150)
+            )
+            XCTAssertEqual(
+                FoundationModelsProvider.structuredOptions(for: Halyard.GenerationOptions()),
+                FoundationModels.GenerationOptions()
+            )
+        }
+
+        func testAgentRespondStopsAtMaxTokens() async throws {
+            try XCTSkipIf(
+                SystemLanguageModel.default.availability != .available,
+                "FoundationModels system model is not available on this runner"
+            )
+            let agent = Agent(config: AgentConfig(
+                provider: FoundationModelsProvider(),
+                generationOptions: Halyard.GenerationOptions(maxTokens: 2)
+            ))
+            do {
+                for try await event in agent.respond(.message(.user("Quote me.")), as: TestQuote.self) {
+                    if case let .finish(quote) = event {
+                        XCTFail("A whole quote can't fit in 2 tokens: \(quote)")
+                    }
+                }
+            } catch { }
+        }
+
         // MARK: - Agent extension surface
 
         func testAgentRespondDecodesNonFMProviderTextDeltasAsJSON() async throws {

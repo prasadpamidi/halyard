@@ -16,9 +16,15 @@
         /// `Transcript`; the *last* element's content seeds the new
         /// response, including iOS 27 image attachments when supported
         /// (same convention as the text-streaming path).
+        ///
+        /// `options.maxTokens` and `options.temperature` are honoured; a
+        /// temperature of 0 always picks the likeliest token. With no
+        /// `maxTokens` the reply is limited only by the window: a cut-off
+        /// reply can't be decoded.
         public func streamStructured<Content: Generable & Sendable>(
             messages: [Message],
-            as type: Content.Type
+            as type: Content.Type,
+            options: Halyard.GenerationOptions = .init()
         ) -> AsyncThrowingStream<StructuredResponseEvent<Content>, any Error>
         where Content.PartiallyGenerated: Sendable {
             AsyncThrowingStream { continuation in
@@ -26,6 +32,7 @@
                     await self.runStructuredHandlingErrors(
                         messages: messages,
                         type: type,
+                        options: options,
                         continuation: continuation
                     )
                 }
@@ -33,11 +40,24 @@
             }
         }
 
+        // MARK: Internal
+
+        static func structuredOptions(
+            for options: Halyard.GenerationOptions
+        ) -> FoundationModels.GenerationOptions {
+            FoundationModels.GenerationOptions(
+                sampling: options.temperature == 0 ? .greedy : nil,
+                temperature: options.temperature == 0 ? nil : options.temperature,
+                maximumResponseTokens: options.maxTokens.map { max(1, $0) }
+            )
+        }
+
         // MARK: Private
 
         private func runStructuredHandlingErrors<Content: Generable & Sendable>(
             messages: [Message],
             type: Content.Type,
+            options: Halyard.GenerationOptions,
             continuation: AsyncThrowingStream<
                 StructuredResponseEvent<Content>, any Error
             >.Continuation
@@ -46,6 +66,7 @@
                 try await self.runStructured(
                     messages: messages,
                     type: type,
+                    options: options,
                     continuation: continuation
                 )
             } catch {
@@ -56,6 +77,7 @@
         private func runStructured<Content: Generable & Sendable>(
             messages: [Message],
             type: Content.Type,
+            options: Halyard.GenerationOptions,
             continuation: AsyncThrowingStream<
                 StructuredResponseEvent<Content>, any Error
             >.Continuation
@@ -106,7 +128,11 @@
                 profileConfiguration: self.profileConfiguration
             )
 
-            let stream = session.streamResponse(to: input.prompt, generating: type)
+            let stream = session.streamResponse(
+                to: input.prompt,
+                generating: type,
+                options: Self.structuredOptions(for: options)
+            )
             var lastRaw: GeneratedContent?
             for try await snapshot in stream {
                 try Task.checkCancellation()
