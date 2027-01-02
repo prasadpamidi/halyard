@@ -7,6 +7,8 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.16.6] - 2027-01-01
+
 ### Added
 
 - `RAGMiddleware` takes a `recallTimeout`, for a memory store across a network, and an `onRecallFailure` callback.
