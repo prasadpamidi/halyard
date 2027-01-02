@@ -13,6 +13,7 @@ and Halyard adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- A Foundation Models profile with `historyLimit: 0` no longer deletes the prompt being answered, which made Apple's model refuse every request with `unsupportedTranscript`. The limit now counts only entries before the current turn, so a low limit can't cut a turn that calls tools either.
 - `MLXProvider` takes the quotes off a string Gemma 4 writes as `"text"` instead of in its own markers. Asked to split a $84.50 dinner, Gemma sent the calculator `"84.50 * 1.15 / 3"` with the quotes, and the calculator refused it. A prompt with an image still goes through mlx-swift-lm's reader, which keeps them.
 - A memory store that fails no longer ends the run. `RAGMiddleware` logs the error, tells `onRecallFailure` and answers without memories.
 
